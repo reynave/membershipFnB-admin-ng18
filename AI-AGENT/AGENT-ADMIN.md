@@ -11,103 +11,103 @@ Dokumen ini adalah onboarding cepat untuk AI Agent admin (Angular + API admin) a
 ## 2) Ringkasan Arsitektur
 
 - Path frontend admin: `admin/`
-- Framework frontend: Angular 18 (standalone components)
-- Backend API: Node.js Express di `server/`
-- Base endpoint admin: `/api/admin/*`
-- Auth: JWT Bearer token via login admin
-- UI Library: `@ng-bootstrap/ng-bootstrap` v17 + Bootstrap 5.3 CSS
-- Bootstrap CSS dimuat via `angular.json` styles (bukan CDN, bukan Bootstrap JS)
+- Framework frontend: Angular 18, standalone components (tanpa NgModule); `provideZoneChangeDetection` + `withComponentInputBinding()`
+- Port dev: `4310` (`admin/angular.json` → `serve.options.port`); jalankan `npm start` (`ng serve`)
+- Routing: `HashLocationStrategy` di `app.config.ts`, dan route memakai `component:` langsung — **tidak** pakai `loadChildren`
+- Backend API: Node.js Express di `server/` (port dev `3200`), base endpoint `/api/admin/*`
+- Base URL API: `src/environments/environment.development.ts` → `http://localhost:3200/api` (dipakai `ng serve` lewat `fileReplacements`); `environment.ts` → production
+- Auth: JWT Bearer dari `POST /api/admin/auth/login` (tabel `users`), disimpan `AuthSessionService` di `localStorage` (`admin_token`, `admin_user`), header diinject `core/interceptors/auth-token.interceptor.ts`
+- Lapisan API: **tidak ada service per fitur** — page memanggil `HttpClient` langsung dengan `<any>`; satu-satunya service adalah `AuthSessionService`
+- UI Library: `@ng-bootstrap/ng-bootstrap` v17 + Bootstrap 5.3.8
+- Bootstrap CSS + `bootstrap.bundle.min.js` + `bootstrap-icons` dimuat dari **CDN** di `src/index.html`; entri `node_modules/bootstrap/...` di `angular.json` hanya dipakai konfigurasi test (Karma)
 
 ### Cara Pakai ng-bootstrap (Standalone)
 
 Karena app Angular admin pakai standalone components, import langsung komponen ng-bootstrap yang dibutuhkan per komponen:
 
 ```ts
-import { NgbPaginationModule, NgbAlertModule, NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbPaginationModule, NgbDatepickerModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   standalone: true,
-  imports: [NgbPaginationModule, NgbAlertModule],
+  imports: [NgbPaginationModule, NgbDatepickerModule, FormsModule],
   ...
 })
-export class MembersListComponent { }
+export class MembersListPage { }
 ```
 
-Komponen ng-bootstrap yang umum dipakai di admin:
+Komponen ng-bootstrap yang **benar-benar dipakai** di admin saat ini:
 
-| Komponen | Import | Kegunaan |
+| Komponen | Import | Dipakai di |
 |---|---|---|
-| Pagination | `NgbPaginationModule` | Tabel data member/transaksi |
-| Modal | `NgbModalModule` | Konfirmasi aksi, detail popup |
-| Alert | `NgbAlertModule` | Notifikasi sukses/error |
-| Dropdown | `NgbDropdownModule` | Filter/action menu |
-| Badge | `NgbModule` atau CSS Bootstrap langsung | Status member/tier |
-| Tooltip | `NgbTooltipModule` | Info tambahan di tabel |
+| Pagination | `NgbPaginationModule` | `members-list`, `redemptions-list`, `transactions-list`, `points-list`, `vouchers-list`, `promos-list`, `igourmete`, `igourmete-batch` |
+| Datepicker | `NgbDatepickerModule` + `NgbDateStruct` | `transactions-list`, `points-list`, `redemptions-list`, `vouchers-list`, `voucher-detail`, `promos-list`, `promo-detail`, `reports` |
 
-> **Catatan:** Bootstrap JS **tidak dipasang** — semua interaksi JS ditangani ng-bootstrap via Angular. Jangan tambahkan `bootstrap.bundle.min.js` ke scripts.
+> **Catatan:** Modal, alert, dropdown, dan badge **tidak** memakai ng-bootstrap — memakai CSS Bootstrap langsung (`badge bg-primary`, `alert alert-danger`, dsb.) dengan `*ngIf`/`*ngFor`. `bootstrap.bundle.min.js` **sudah** dimuat dari CDN di `src/index.html` (tersedia untuk komponen Bootstrap murni); interaksi yang punya padanan Angular tetap pakai ng-bootstrap. Jangan menambahkan salinan bootstrap ke `angular.json` scripts.
 
 ## 3) Scope Fitur Admin
 
-Fokus fitur admin yang diharapkan (urutan prioritas):
+Fitur yang **sudah ada di kode** (urutan mengikuti menu `core/layout/admin-shell.component.html`):
 
-1. **Autentikasi**
-   - Halaman login admin yang aman
-   - Tabel DB: `users` (id, name, email, password_hash)
-   - Catatan: tabel `users` terpisah dari `members` (member = customer, users = staff/admin)
+| Menu / Route | Folder halaman | Status | Tabel utama |
+|---|---|---|---|
+| `/login` | `features/auth/login` | Login admin (email + password), simpan token + user | `users`, `users_logs` |
+| `/members`, `/members/:id` | `features/members/list`, `detail` | List + search + filter tier + pagination; detail berisi profil, balance point, history point, voucher history | `members`, `tier`, `points`, `transaction`, `members_voucher` |
+| `/redemptions`, `/redemptions/:id` | `features/redemptions/*` | List + detail redeem point lintas merchant | `transaction`, `points`, `members` |
+| `/tiers` | `features/tiers/list` | **Read-only** daftar tier (belum ada CRUD) | `tier` |
+| `/transactions`, `/transactions/:id` | `features/transactions/*` | Ledger transaksi POS + filter tanggal/merchant + detail | `transaction`, `points` |
+| `/point`, `/point/:id` | `features/points/*` | Buku besar point, filter type/archived/tanggal, summary + detail baris | `points` |
+| `/vouchers`, `/vouchers/:id` | `features/vouchers/*` | CRUD voucher, atur scope merchant, upload gambar | `voucher`, `voucher_merchant` |
+| `/promos`, `/promos/:id` | `features/promos/*` | CRUD promo, atur scope merchant, upload gambar | `promo`, `promo_merchant` |
+| `/users`, `/users/:id` | `features/users/*` | CRUD admin user + generate/revoke token POS | `users`, `users_token`, `merchant` |
+| `/reports` | `features/reports` | 4 report EJS: `members`, `transactions-daily`, `members-logs`, `users-logs` (format HTML/JSON) | `members`, `transaction`, `members_logs`, `users_logs` |
+| `/igourmete`, `/igourmete/:batchId` | `features/igourmete/*` | Upload DBF, list batch, staging rows + severity, commit ke `transaction` | `dbf_import_batch`, `dbf_igourmete_daily` |
 
-2. **Manajemen Anggota**
-   - Daftar semua member + pagination + search + filter status/tier
-   - Detail member: profil lengkap, tier aktif, saldo point, histori transaksi
-   - Tabel DB: `members` (id, tierId, phone, name, email, status, verified, activated, presence)
+Catatan scope:
 
-3. **Penukaran Produk (Redeem)**
-   - Daftar semua transaksi redeem global (semua member, semua merchant)
-   - Detail redeem: redeemCode, approvalCode, amount, member, tanggal
-   - Tabel DB: `transaction` (totalRedeem, redeemCode, approvalCode), `members_code` (redeemCode, expDateTime, presence)
-
-4. **Tier / Level Keanggotaan**
-   - Master data tier: daftar tier aktif dan konfigurasinya
-   - Field penting: name, percentOfCashBack, accumulationAmount, minAmount, maxPercentOfBill, expDate, status
-   - Tabel DB: `tier`
-
-5. **Keuangan & Audit (Transaksi)**
-   - Buku besar transaksi: semua transaksi point masuk/keluar lintas member dan merchant
-   - Detail transaksi: bill, totalAmount, pointIn, pointOut, tierId, merchantId, tanggal
-   - Tabel DB: `transaction`, `points`
-
-6. **Administrasi Sistem**
-   - Daftar admin/user pengelola sistem
-   - Detail user: nama, email, token POS terkait, merchant yang dikelola
-   - Tabel DB: `users`, `users_token` (userId, merchantId, token)
-
-> **Dashboard agregat (KPI summary)** direncanakan sebagai fase berikutnya setelah fitur inti selesai.
+- **Dashboard KPI agregat belum ada.** Jangan mengasumsikan endpoint `/api/admin/dashboard` — belum ada di backend maupun frontend.
+- **Tier masih read-only** (backend juga hanya menyediakan `GET /api/admin/tiers`).
+- **Soft delete**: `DELETE` voucher/promo/user hanya men-set `presence = 0`, bukan hapus fisik.
+- **Token POS** (`users_token`) yang di-generate berformat `pos_live_<64 hex>` dan dipakai sistem POS untuk endpoint V1.
+- Semua teks UI memakai bahasa Inggris (lihat bagian 14).
 
 ## 4) Referensi Skema Database (Ringkasan)
 
-Tabel utama yang diakses admin:
+Sumber kebenaran lengkap: `server/AI-agent/table.sql` (DDL + seed). Tabel yang diakses admin:
 
-| Tabel | Fungsi | Field Kunci |
+| Tabel | Fungsi | Field kunci |
 |---|---|---|
-| `users` | Akun admin/staff | id, name, email, password_hash |
-| `users_token` | Token POS per merchant | userId, merchantId, token |
+| `users` | Akun admin/staff | id, name, email, password_hash, presence |
+| `users_token` | Token POS per merchant | userId, merchantId, token (`pos_live_*`) |
+| `users_logs` | Log login admin | userId, note, success, inputDate |
 | `members` | Data customer/anggota | id, tierId, phone, name, email, status, verified, activated, presence |
+| `members_code` | QR/redeem code member | id, memberId, redeemCode, expDateTime, presence |
+| `members_voucher` | Voucher milik member | memberId, voucherId, barcode, amount, expiredDate, used, usedDate, usedMarchantId |
 | `tier` | Master level keanggotaan | id, name, percentOfCashBack, accumulationAmount, minAmount, maxPercentOfBill, expDate, status |
 | `merchant` | Data merchant/outlet | id, name, startDate, expDate, status, presence |
-| `transaction` | Transaksi dari POS | id, memberId, merchantId, bill, totalAmount, totalRedeem, redeemCode, approvalCode, billDate, syncType |
-| `points` | Buku besar point | id, transactionId, memberId, merchantId, tierId, pointIn, pointOut, transactionDate, archived |
-| `members_code` | QR/redeem code member | id, memberId, redeemCode, expDateTime, presence |
+| `transaction` | Transaksi dari POS | id, memberId (**VARCHAR**), merchantId, bill, totalAmount, totalRedeem, redeemCode, approvalCode, billDate, syncType, archived |
+| `points` | Buku besar point | id, transactionId, memberId, merchantId, tierId, pointIn, pointOut, transactionDate, archived, presence |
+| `voucher` | Master voucher | id, name, img, description, pointsRequired, pointsAmount, startDate, endDate, quota, presence |
+| `voucher_merchant` | Scope merchant per voucher | voucherId, marchantId (ejaan historis), quota |
+| `promo` | Master promo | id, name, img, description, birthdayMember, birthdayAfter, birthdayBefore, startDate, endDate, presence |
+| `promo_merchant` | Scope merchant per promo | promoId, marchantId |
+| `dbf_import_batch`, `dbf_igourmete_daily` | Staging import DBF POS | lihat `server/AI-agent/igourmate-dbf-staging.sql` |
 
 Kolom `presence = 1` = data aktif/tidak dihapus (soft delete pattern).
 Kolom `status = 1` = aktif.
 Kolom `archived = 0` = belum diarsipkan (dipakai untuk kalkulasi saldo point aktif).
 
+Pengecualian tipe yang sering menimbulkan bug: `transaction.memberId` bertipe `VARCHAR` sedangkan `members.id` bertipe `INT` — selalu konversi eksplisit saat join/compare.
+
 ## 5) Sumber Kebenaran (Wajib Dibaca Dulu)
 
 1. `AI-AGENT/TODO-ADMIN.md` (status task dan ownership)
 2. `AI-AGENT/RULES-ADMIN.md` (aturan teknis wajib)
-3. `src/app/app.routes.ts` (map halaman admin)
-4. `server/src/routes/admin/` (kontrak endpoint admin)
-5. `server/src/modules/` (logika bisnis backend)
+3. `server/AI-agent/agent-server.md` (konteks project lengkap: port, endpoint, tabel, socket, auth)
+4. `server/AI-agent/table.sql` (schema + seed database)
+5. `src/app/app.routes.ts` (map halaman admin)
+6. `server/src/routes/admin/` (kontrak endpoint admin)
+7. `server/src/controllers/admin/` + `server/src/modules/` (logika bisnis backend)
 
 ## 6) Aturan Wajib Frontend Admin
 
@@ -125,6 +125,9 @@ this.http.post<any>(url, body, options)
 4. Aksi back wajib `history.back()`.
 5. Jangan ubah kontrak API backend tanpa instruksi eksplisit.
 6. Jangan ubah task owner lain yang sedang `IN_PROGRESS`.
+7. URL API selalu `${environment.apiBaseUrl}/admin/...` — jangan hardcode host/port di komponen.
+8. Response diakses langsung (`res.data`, `res.data.rows`, `res.data.total`); jangan membuat interface untuk response API.
+9. Endpoint `promos` dan `reports` di backend masih memakai `/*auth,*/` (belum terproteksi). Tetap kirim token seperti biasa, tetapi jangan menganggap endpoint itu aman.
 
 ### Catatan: Penggunaan `<any>` vs Interface/Class
 
@@ -146,28 +149,101 @@ interface LoginForm {
   password: string;
 }
 
-// ✅ HTTP call — wajib <any>
-this.http.post<any>(`${this.baseUrl}/auth/login`, payload)
+// ✅ HTTP call — wajib <any>, URL dari environment
+this.http.post<any>(`${environment.apiBaseUrl}/admin/auth/login`, payload)
   .subscribe(res => {
     const token = res.data.token; // akses langsung, tanpa cast
   });
 ```
 
-## 7) Kontrak API Admin (Baseline)
+## 7) Kontrak API Admin (Lengkap)
 
-Endpoint yang sudah tersedia dan bisa dijadikan baseline:
+Semua endpoint butuh header `Authorization: Bearer <jwt admin>` (kecuali disebut lain). Response sukses selalu `{ success: true, message, data }`; list memakai `data.rows` + `data.total`.
 
-- `POST /api/admin/auth/register`
-- `POST /api/admin/auth/login`
-- `GET /api/admin/ping`
-- `GET /api/admin/members/profile` (profil user admin login)
-- `GET /api/admin/members/points/history` (history point user login)
-- `GET /api/admin/reports/members` (HTML report)
+### 7.1 Auth, ping, dan profil (mount `/api/admin`)
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| POST | `/api/admin/auth/register` | belum dipakai FE (seed/manual) |
+| POST | `/api/admin/auth/login` | `login.page.ts` → simpan `data.token` + `data.user` |
+| GET | `/api/admin/ping` | belum dipakai FE (health check) |
+| GET | `/api/admin/member/profile` | belum dipakai FE (legacy, profil user admin login) |
+| GET | `/api/admin/member/points/history` | belum dipakai FE (legacy, history point user login) |
+
+### 7.2 Members, redeems, tiers, transactions, points
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| GET | `/api/admin/members` | `members-list` (`page`, `pageSize`, `search`, `tierId`) |
+| GET | `/api/admin/members/:id` | `member-detail` |
+| GET | `/api/admin/redemptions` | `redemptions-list` |
+| GET | `/api/admin/redemptions/:id` | `redemption-detail` |
+| GET | `/api/admin/tiers` | `tiers-list` |
+| GET | `/api/admin/transactions` | `transactions-list` |
+| GET | `/api/admin/transactions/:id` | `transaction-detail` |
+| GET | `/api/admin/points` | `points-list` |
+| GET | `/api/admin/points/:id` | `point-detail` |
+
+### 7.3 Users dan token POS
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| GET | `/api/admin/users` | `users-list` |
+| POST | `/api/admin/users` | `users-list` (create) |
+| GET | `/api/admin/users/:id` | `user-detail` |
+| PUT | `/api/admin/users/:id` | `users-list` (update) |
+| DELETE | `/api/admin/users/:id` | `users-list` (soft delete) |
+| POST | `/api/admin/users/:id/tokens` | `user-detail` (generate `pos_live_*`) |
+| DELETE | `/api/admin/users/:id/tokens/:tokenId` | `user-detail` (revoke token) |
+
+### 7.4 Voucher, promo, upload
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| GET | `/api/admin/vouchers` | `vouchers-list` |
+| POST | `/api/admin/vouchers` | `vouchers-list` |
+| GET | `/api/admin/vouchers/:id` | `voucher-detail` |
+| PUT | `/api/admin/vouchers/:id` | `voucher-detail` |
+| PUT | `/api/admin/vouchers/:id/merchants` | `voucher-detail` (array `merchantId`; kosong = global) |
+| DELETE | `/api/admin/vouchers/:id` | `vouchers-list` |
+| GET | `/api/admin/promos` | `promos-list` |
+| POST | `/api/admin/promos` | `promos-list` |
+| GET | `/api/admin/promos/:id` | `promo-detail` |
+| PUT | `/api/admin/promos/:id` | `promo-detail` |
+| PUT | `/api/admin/promos/:id/merchants` | `promo-detail` |
+| DELETE | `/api/admin/promos/:id` | `promos-list` |
+| POST | `/api/admin/uploads/image` | `voucher-detail`, `promo-detail` (multipart field `image`, maks 5 MB → `data.url`) |
+
+⚠️ `promos` masih `/*auth,*/` di `src/routes/admin/admin.promos.routes.js` — belum terproteksi.
+
+### 7.5 Report
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| GET | `/api/admin/reports` | `reports.page` (registry 4 report) |
+| GET | `/api/admin/reports/:reportKey?format=json\|html` | `reports.page` (default HTML) |
+
+`reportKey` yang valid: `members`, `transactions-daily`, `members-logs`, `users-logs`. Template EJS di `server/src/reports/templates/`.
+
+⚠️ `reports` juga masih `/*auth,*/` — belum terproteksi.
+
+### 7.6 Import DBF Igourmate
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| GET | `/api/admin/imports/igourmete` | `igourmete.page` (list batch) |
+| POST | `/api/admin/imports/igourmete` | `igourmete.page` (upload `.dbf`, maks 20 MB) |
+| GET | `/api/admin/imports/igourmete/:batchId` | `igourmete-batch.page` (detail + schema) |
+| GET | `/api/admin/imports/igourmete/:batchId/rows` | `igourmete-batch.page` (`page`, `pageSize`, `severity`, `search`) |
+| POST | `/api/admin/imports/igourmete/:batchId/commit` | `igourmete-batch.page` |
+| DELETE | `/api/admin/imports/igourmete/:batchId` | belum dipakai FE (hapus batch `STAGED`) |
+
+Total **42 endpoint** admin. Detail kontrak, contoh payload, dan catatan bisnis: `server/AI-agent/agent-server.md` bagian 6.3 dan `server/AI-agent/igourmate-dbf-import.md`.
 
 Catatan:
 
-- Sebagian endpoint untuk kebutuhan "lihat semua data" kemungkinan belum lengkap.
-- Jika butuh endpoint baru (list semua member, detail member by id, agregasi dashboard), AI boleh usulkan draft endpoint tapi implementasi final harus align dengan keputusan Developer.
+- Jika butuh endpoint baru (agregasi dashboard, CRUD tier), AI boleh usulkan draft tetapi implementasi final harus align dengan keputusan Developer.
+- Import CSV `member-sales` sudah **diarsipkan** ke `server/ARCHIVED/` — jangan dipakai lagi.
 
 ## 8) Pembagian Peran (AI vs Developer)
 
@@ -219,25 +295,39 @@ Task admin dianggap selesai jika:
 - Jangan refactor lintas banyak fitur dalam satu task kecil.
 - Jangan mengubah endpoint backend existing tanpa komunikasi.
 
-## 12) Struktur Awal Frontend Admin (Rekomendasi)
+## 12) Struktur Frontend Admin (Aktual)
 
-Gunakan struktur berikut sebagai baseline saat app masih kosong:
+Struktur yang sudah berjalan (bukan lagi rekomendasi):
 
-- `src/app/core/`
-  - `guards/`
-  - `interceptors/`
-  - `services/` (session/auth/api)
-- `src/app/features/`
-  - `auth/` (login admin)
-  - `members/` (list + detail member)
-  - `redemptions/` (list + detail redeem code)
-  - `tiers/` (master tier/level)
-  - `transactions/` (ledger + detail transaksi)
-  - `users/` (manajemen admin)
-- `src/app/shared/`
-  - `components/`
-  - `pipes/`
-  - `utils/`
+```
+admin/src/
+	app/
+		app.component.ts
+		app.config.ts          # router (hash + input binding), HttpClient + interceptor
+		app.routes.ts          # login + shell: 19 route berkomponen + 2 redirect
+		core/
+			guards/auth.guard.ts
+			interceptors/auth-token.interceptor.ts
+			layout/admin-shell.component.ts|html   # sidebar, logout, versi build
+			services/auth-session.service.ts
+		features/
+			auth/login/
+			members/list/ + detail/
+			redemptions/list/ + detail/
+			tiers/list/
+			transactions/list/ + detail/
+			points/list/ + detail/
+			vouchers/list/ + detail/
+			promos/list/ + detail/
+			users/list/ + detail/
+			reports/
+			igourmete/ + batch/
+	environments/            # environment.ts (prod), environment.development.ts (localhost:3200)
+	index.html               # Bootstrap 5.3.8 + icons via CDN
+	styles.css
+```
+
+Konvensi penamaan: satu folder per halaman, file `*.page.ts` + `*.page.html`, nama class `XxxPage`. Tidak ada folder `shared/` dan **tidak ada Tailwind** di admin — styling memakai utility class Bootstrap + CSS di `src/styles.css`; helper kecil ditulis di dalam komponen.
 
 ## 13) Checklist AI Agent Sebelum Coding
 
@@ -248,4 +338,27 @@ Gunakan struktur berikut sebagai baseline saat app masih kosong:
 - [ ] Sudah rencanakan validasi build
 - [ ] Sudah siap update changelog setelah selesai
 
-## 14) text / label / note pakai bahasa englsih
+## 14) Text / Label / Note Pakai Bahasa Inggris
+
+Semua teks yang tampil di UI admin (heading, label form, tombol, placeholder, pesan error/sukses, empty state) memakai bahasa Inggris. Komentar kode dan dokumen internal boleh bahasa Indonesia.
+
+Pelanggaran yang masih ada per 2026-11-26 (perbaiki saat menyentuh file terkait):
+
+- `login.page.ts:34` — `'Email dan password wajib diisi.'`
+- `login.page.ts:45` — `'Login gagal. Periksa email dan password.'`
+- `reports.page.ts:58` — `'Gagal memuat daftar report.'`
+- `reports.page.ts:109` — `'Gagal memuat report.'`
+- `user-detail.page.ts:122` — `'Gagal menyalin token.'`
+
+## 15) Riwayat Perubahan Dokumen
+
+- **2026-11-26** — Diselaraskan dengan kode aktual (`admin/src/app`, `admin/src/index.html`, `admin/src/environments`, `server/src/routes/admin`):
+  - Bootstrap 5.3.8 CSS, `bootstrap.bundle.min.js`, dan `bootstrap-icons` ternyata dimuat dari CDN di `index.html`; klaim lama "Bootstrap CSS via `angular.json`, Bootstrap JS tidak dipasang" dikoreksi.
+  - Menambah port `4310`, base URL environment dev/prod, hash routing, dan catatan bahwa tidak ada service layer API (page memanggil `HttpClient` langsung).
+  - Tabel komponen ng-bootstrap dikoreksi: yang dipakai hanya `NgbPaginationModule` dan `NgbDatepickerModule`.
+  - Bagian 3 (Scope Fitur) ditulis ulang sesuai 11 halaman yang benar-benar ada, termasuk `point`, `vouchers`, `promos`, `reports`, `igourmete`.
+  - Bagian 4 menambah `voucher`, `voucher_merchant`, `promo`, `promo_merchant`, `members_voucher`, `users_logs`, dan tabel staging DBF.
+  - Bagian 7 diganti dari 6 endpoint baseline menjadi inventaris 42 endpoint beserta halaman pemakainya.
+  - Path legacy dikoreksi dari `/api/admin/members/profile` menjadi `/api/admin/member/profile` (mount `router.use('/member', ...)`).
+  - Bagian 12 diubah dari "rekomendasi struktur" menjadi struktur folder aktual; catatan "tidak ada Tailwind di admin" ditambahkan.
+  - Menambah peringatan bahwa endpoint `promos` dan `reports` masih `/*auth,*/`.
