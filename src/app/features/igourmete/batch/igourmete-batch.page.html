@@ -63,6 +63,16 @@
     &middot; {{ commitResult.updated | number }} updated
     &middot; {{ commitResult.skipped | number }} skipped
   </div>
+  <div class="small" *ngIf="commitResult.members">
+    <i class="bi bi-person-plus me-1"></i>{{ commitResult.members.inserted | number }} member(s) created
+    &middot; {{ commitResult.members.existing | number }} already existed
+    <span *ngIf="commitResult.members.conflicted">
+      &middot; {{ commitResult.members.conflicted | number }} conflicted
+    </span>
+    <span *ngIf="commitResult.members.skipped">
+      &middot; {{ commitResult.members.skipped | number }} member code(s) missing
+    </span>
+  </div>
   <div class="small" *ngIf="commitResult.message">{{ commitResult.message }}</div>
 </div>
 

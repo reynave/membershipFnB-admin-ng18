@@ -61,7 +61,7 @@ Fitur yang **sudah ada di kode** (urutan mengikuti menu `core/layout/admin-shell
 | `/promos`, `/promos/:id` | `features/promos/*` | CRUD promo, atur scope merchant, upload gambar | `promo`, `promo_merchant` |
 | `/users`, `/users/:id` | `features/users/*` | CRUD admin user + generate/revoke token POS | `users`, `users_token`, `merchant` |
 | `/reports` | `features/reports` | 4 report EJS: `members`, `transactions-daily`, `members-logs`, `users-logs` (format HTML/JSON) | `members`, `transaction`, `members_logs`, `users_logs` |
-| `/igourmete`, `/igourmete/:batchId` | `features/igourmete/*` | Upload DBF, list batch, staging rows + severity, commit ke `transaction` | `dbf_import_batch`, `dbf_igourmete_daily` |
+| `/igourmete`, `/igourmete/:batchId` | `features/igourmete/*` | Upload DBF, list batch, staging rows + severity, commit ke `transaction` + auto-create `members` | `dbf_import_batch`, `dbf_igourmete_daily`, `transaction`, `members` |
 
 Catatan scope:
 
@@ -97,7 +97,7 @@ Kolom `presence = 1` = data aktif/tidak dihapus (soft delete pattern).
 Kolom `status = 1` = aktif.
 Kolom `archived = 0` = belum diarsipkan (dipakai untuk kalkulasi saldo point aktif).
 
-Pengecualian tipe yang sering menimbulkan bug: `transaction.memberId` bertipe `VARCHAR` sedangkan `members.id` bertipe `INT` — selalu konversi eksplisit saat join/compare.
+Pengecualian tipe yang sering menimbulkan bug: `members.id` bertipe **`VARCHAR(50)`** berisi kode 20 digit (`0000` + tahun + 12 digit, bukan AUTO_INCREMENT). Semua kolom yang menyimpan id member mengikuti `VARCHAR(50)`: `transaction.memberId`, `points.memberId`, `members_code.memberId`, `members_voucher.memberId`, `members_logs.userId`. Jangan `parseInt`/cast ke number (leading zero hilang & index tidak terpakai); bandingkan sebagai string.
 
 ## 5) Sumber Kebenaran (Wajib Dibaca Dulu)
 
