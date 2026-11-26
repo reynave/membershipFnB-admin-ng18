@@ -48,7 +48,10 @@
           <dt class="col-5 text-muted">Source</dt>
           <dd class="col-7"><span class="badge bg-light text-dark border">{{ transaction.syncType }}</span></dd>
 
-          <dt class="col-5 text-muted">Notes</dt>
+          <dt class="col-5 text-muted">Member ID</dt>
+          <dd class="col-7 "><code> {{ transaction.memberId || '-' }}</code></dd>
+
+           <dt class="col-5 text-muted">Notes</dt>
           <dd class="col-7 text-muted">{{ transaction.note || '-' }}</dd>
         </dl>
       </div>

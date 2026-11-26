@@ -1,0 +1,232 @@
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h5 class="fw-bold mb-0">
+      <i class="bi bi-database-add text-primary me-2"></i>Upload Igourmate DBF
+    </h5>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item text-muted">Admin</li>
+        <li class="breadcrumb-item active">Igourmate Import</li>
+      </ol>
+    </nav>
+  </div>
+  <span class="badge bg-light text-dark border fs-6">Step 1 of 2 &mdash; upload</span>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-file-earmark-binary me-1"></i>Igourmate DBF file
+      </div>
+      <div class="card-body">
+        <div class="border border-2 rounded p-4 text-center"
+             [class.border-primary]="dragOver"
+             [class.bg-primary-subtle]="dragOver"
+             style="border-style: dashed !important;"
+             (dragover)="onDragOver($event)"
+             (dragleave)="onDragLeave($event)"
+             (drop)="onDrop($event)">
+          <i class="bi bi-file-earmark-binary fs-1 text-primary"></i>
+          <div class="fw-semibold mt-2">Drag &amp; drop a .dbf file here</div>
+          <div class="text-muted small mb-3">or choose a file ({{ maxFileSizeMb }} MB max, .dbf only)</div>
+          <input #fileInput type="file" accept=".dbf,application/x-dbf,application/octet-stream"
+                 class="form-control form-control-sm w-auto d-inline-block"
+                 [disabled]="uploading"
+                 (change)="onFileInputChange($event)">
+        </div>
+
+        <div *ngIf="file" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+          <div class="small text-muted text-truncate" style="max-width: 420px;">
+            <i class="bi bi-file-earmark-text me-1"></i>{{ file.name }}
+            ({{ (file.size / 1024) | number: '1.0-1' }} KB)
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="clearFile()" [disabled]="uploading">
+              <i class="bi bi-x-circle me-1"></i>Remove
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="upload()" [disabled]="!canUpload">
+              <span *ngIf="uploading" class="spinner-border spinner-border-sm me-1"></span>
+              <i *ngIf="!uploading" class="bi bi-cloud-upload me-1"></i>Upload to staging
+            </button>
+          </div>
+        </div>
+
+        <div class="row g-2 align-items-end mt-3">
+          <div class="col-md-6">
+            <label class="form-label small text-muted mb-1" for="dbfEncoding">File encoding</label>
+            <select id="dbfEncoding" class="form-select form-select-sm"
+                    [(ngModel)]="encoding" [disabled]="uploading">
+              <option *ngFor="let option of encodingOptions" [value]="option.value">{{ option.label }}</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <div class="small text-muted">
+              <i class="bi bi-cpu me-1"></i>The header, field schema and records are read by the server
+              after the upload &mdash; nothing is parsed in the browser.
+            </div>
+          </div>
+        </div>
+
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" id="dbfOverride"
+                 [(ngModel)]="override" [disabled]="uploading">
+          <label class="form-check-label small" for="dbfOverride">
+            Allow re-upload of a file that was already imported (override duplicate check)
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="uploadError" class="alert alert-danger d-flex align-items-start gap-2 mt-3 mb-0">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <div>{{ uploadError }}</div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-arrow-right-circle me-1"></i>What happens next
+      </div>
+      <div class="card-body small text-muted">
+        <ol class="ps-3 mb-0">
+          <li class="mb-1">
+            The .dbf file is sent to the server exactly as it is. The server decodes the header,
+            the field schema and every record &mdash; there is no preview in the browser.
+          </li>
+          <li class="mb-1">
+            Rows are stored per batch, so the raw values stay untouched for auditing.
+          </li>
+          <li class="mb-1">
+            You are redirected to <strong>Staging batch #ID</strong>, which shows the saved batch
+            summary, the staged rows and the field schema.
+          </li>
+          <li>
+            <strong>Commit batch</strong> marks the staged rows as committed. They stay in
+            <code>dbf_igourmete_daily</code> with the batch id for auditing; the membership
+            table mapping is a later step.
+          </li>
+        </ol>
+      
+          <div>
+          <a href="javascript:;" class="small" (click)="showApiEndpoints()">Show REST API endpoints </a>
+        </div>
+      </div>
+    </div>
+
+    
+  </div>
+
+  <div class="col-12">
+    <div class="card border-0 shadow-sm" *ngIf="showApi">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-plug me-1"></i>REST endpoints (server)
+      </div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item font-monospace">POST /api/admin/imports/igourmete</li>
+        <li class="list-group-item font-monospace">GET&nbsp; /api/admin/imports/igourmete</li>
+        <li class="list-group-item font-monospace">GET&nbsp; /api/admin/imports/igourmete/:id</li>
+        <li class="list-group-item font-monospace">GET&nbsp; /api/admin/imports/igourmete/:id/rows</li>
+        <li class="list-group-item font-monospace">POST /api/admin/imports/igourmete/:id/commit</li>
+        <li class="list-group-item font-monospace">DELETE /api/admin/imports/igourmete/:id</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Staging batches ===== -->
+<div class="card border-0 shadow-sm mt-3">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span class="fw-semibold">
+      <i class="bi bi-inboxes me-1"></i>Igourmate staging batches
+      <span class="badge bg-light text-dark border ms-1">{{ batchTotal | number }}</span>
+    </span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <select class="form-select form-select-sm w-auto" [(ngModel)]="batchStatus"
+              (ngModelChange)="onBatchFilterChange()">
+        <option value="">All statuses</option>
+        <option value="STAGED">Staged</option>
+        <option value="COMMITTED">Committed</option>
+        <option value="REJECTED">Rejected</option>
+      </select>
+      <input type="text" class="form-control form-control-sm" style="width: 220px;"
+             placeholder="Search file name or batch id"
+             [(ngModel)]="batchSearch" (keyup.enter)="onBatchFilterChange()">
+      <button type="button" class="btn btn-sm btn-primary" (click)="onBatchFilterChange()"
+              [disabled]="loadingBatches">
+        <i class="bi bi-search me-1"></i>Filter
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadBatches()"
+              [disabled]="loadingBatches">
+        <i class="bi bi-arrow-clockwise me-1"></i>Reload
+      </button>
+      <div class="d-flex align-items-center gap-1">
+        <label class="small text-muted mb-0">Rows</label>
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="batchPageSize"
+                (ngModelChange)="onBatchFilterChange()">
+          <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
+        </select>
+      </div>
+      <span *ngIf="loadingBatches" class="spinner-border spinner-border-sm text-primary"></span>
+    </div>
+  </div>
+
+  <div *ngIf="batchListError" class="alert alert-warning rounded-0 border-0 mb-0 small">
+    <i class="bi bi-plug me-1"></i>{{ batchListError }}
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 80px;">Batch</th>
+          <th style="width: 110px;">Status</th>
+          <th>File</th>
+          <th style="width: 160px;">Dataset</th>
+          <th class="text-end" style="width: 90px;">Records</th>
+          <th class="text-end" style="width: 80px;">Rows</th>
+          <th style="width: 170px;">Uploaded</th>
+          <th class="text-center" style="width: 110px;">Issues</th>
+          <th style="width: 90px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let batch of batches">
+          <td class="fw-semibold">#{{ batch.batchId }}</td>
+          <td><span class="badge" [ngClass]="statusClass(batch.status)">{{ batch.status }}</span></td>
+          <td class="text-truncate" style="max-width: 280px;" [title]="batch.fileName">{{ batch.fileName }}</td>
+          <td>{{ batch.datasetLabel || batch.dataset || '-' }}</td>
+          <td class="text-end">{{ batch.recordCount | number }}</td>
+          <td class="text-end">{{ batch.rowCount | number }}</td>
+          <td class="text-nowrap">
+            <div>{{ batch.uploadedAt || '-' }}</div>
+            <div class="text-muted" style="font-size: 11px;" *ngIf="batch.uploadedBy">{{ batch.uploadedBy }}</div>
+          </td>
+          <td class="text-center text-nowrap">
+            <span class="badge bg-danger me-1">{{ batch.errorCount || 0 }} E</span>
+            <span class="badge bg-warning text-dark">{{ batch.warningCount || 0 }} W</span>
+          </td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="openBatch(batch.batchId)">
+              <i class="bi bi-box-arrow-in-right me-1"></i>Open
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="!loadingBatches && !batches.length">
+          <td colspan="9" class="text-center text-muted py-4">
+            No Igourmate staging batches yet &mdash; upload a .dbf file to create one.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <small class="text-muted">{{ batchTotal | number }} batch(es) in staging</small>
+    <ngb-pagination [collectionSize]="batchTotal" [page]="batchPage" [pageSize]="batchPageSize"
+                    [maxSize]="5" [boundaryLinks]="true" size="sm" class="mb-0"
+                    (pageChange)="onBatchPageChange($event)"></ngb-pagination>
+  </div>
+</div>
+

@@ -1,29 +1,35 @@
-import { DecimalPipe, NgFor, NgIf } from '@angular/common';
+import { DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
 import { environment } from '../../../environments/environment';
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = ['.csv', '.txt'];
+const ALLOWED_EXTENSIONS = ['.dbf'];
 
 /**
- * Step 1 of the POS import flow: upload the "Member Sales Listing Report".
- * The file is sent to the server untouched, parsed and stored in the staging
- * tables (import_batch / import_member / import_line). On success the user is
- * routed to the staging batch page (step 2) that reads everything back from DB.
- * The page also lists the batches that already exist in `import_batch`.
+ * Step 1 of the Igourmate DBF import.
+ *
+ * The page only collects the .dbf file and hands it to the staging REST API —
+ * no DBF parsing happens in the browser. Everything shown on
+ * `/igourmete/:batchId` is rendered from data returned by the server.
+ *
+ * REST API (see server/AI-agent/igourmate-dbf-import.md):
+ *   POST /api/admin/imports/igourmete   multipart: file, encoding, override
+ *   GET  /api/admin/imports/igourmete   ?page=&pageSize=&status=&search=
  */
 @Component({
-  selector: 'app-csv-upload-page',
+  selector: 'app-igourmete-page',
   standalone: true,
-  imports: [NgFor, NgIf, DecimalPipe, FormsModule, NgbPaginationModule],
-  templateUrl: './csv-upload.page.html'
+  imports: [NgFor, NgIf, NgClass, DecimalPipe, FormsModule, NgbPaginationModule],
+  templateUrl: './igourmete.page.html'
 })
-export class CsvUploadPage implements OnInit {
-  private readonly importUrl = `${environment.apiBaseUrl}/admin/imports/member-sales`;
+export class IgourmetePage implements OnInit {
+  private readonly importUrl = `${environment.apiBaseUrl}/admin/imports/igourmete`;
+
+  @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
   file: File | null = null;
   dragOver = false;
@@ -31,7 +37,18 @@ export class CsvUploadPage implements OnInit {
   uploadError = '';
   override = false;
 
-  // ---- staging batch list (import_batch) ----------------------------------
+  encoding = 'auto';
+  encodingOptions = [
+    { value: 'auto', label: 'Auto (DBF language driver)' },
+    { value: 'windows-1252', label: 'Windows-1252 / ANSI (default)' },
+    { value: 'iso-8859-1', label: 'ISO-8859-1 (Latin-1)' },
+    { value: 'windows-1250', label: 'Windows-1250 (Central Europe)' },
+    { value: 'windows-1251', label: 'Windows-1251 (Cyrillic)' },
+    { value: 'ibm866', label: 'IBM866 (Cyrillic DOS)' },
+    { value: 'utf-8', label: 'UTF-8' }
+  ];
+
+  // ---- staging batch list --------------------------------------------------
   batches: any[] = [];
   batchTotal = 0;
   batchPage = 1;
@@ -40,8 +57,7 @@ export class CsvUploadPage implements OnInit {
   batchSearch = '';
   loadingBatches = false;
   batchListError = '';
-
-  pageSizeOptions = [10, 25, 50];
+  pageSizeOptions = [10, 25, 50, 100, 200];
 
   constructor(private http: HttpClient, private router: Router) {}
 
@@ -49,6 +65,7 @@ export class CsvUploadPage implements OnInit {
     this.loadBatches();
   }
 
+  // ---- template helpers ----------------------------------------------------
   get maxFileSizeMb(): number {
     return MAX_FILE_SIZE_BYTES / (1024 * 1024);
   }
@@ -57,7 +74,7 @@ export class CsvUploadPage implements OnInit {
     return !!this.file && !this.uploading;
   }
 
-  // ---- file selection -----------------------------------------------------
+  // ---- file selection ------------------------------------------------------
   onFileInputChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.setFile(input.files && input.files.length ? input.files[0] : null);
@@ -90,31 +107,36 @@ export class CsvUploadPage implements OnInit {
   clearFile(): void {
     this.file = null;
     this.uploadError = '';
+
+    if (this.fileInput) {
+      this.fileInput.nativeElement.value = '';
+    }
   }
 
+  showApi : boolean = false;
+
+  showApiEndpoints(){
+    this.showApi = !this.showApi;
+  }
   private setFile(file: File | null): void {
-    this.uploadError = '';
+    this.clearFile();
 
     if (!file) {
-      this.file = null;
       return;
     }
 
     const name = file.name.toLowerCase();
-    if (!ALLOWED_EXTENSIONS.some((ext) => name.endsWith(ext))) {
-      this.file = null;
-      this.uploadError = 'Only .csv or .txt files are supported.';
+    if (!ALLOWED_EXTENSIONS.some((extension) => name.endsWith(extension))) {
+      this.uploadError = 'Only .dbf files are supported.';
       return;
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      this.file = null;
       this.uploadError = `The file is larger than ${this.maxFileSizeMb} MB.`;
       return;
     }
 
     if (file.size === 0) {
-      this.file = null;
       this.uploadError = 'The selected file is empty.';
       return;
     }
@@ -122,16 +144,19 @@ export class CsvUploadPage implements OnInit {
     this.file = file;
   }
 
-  // ---- upload -------------------------------------------------------------
+  // ---- upload to staging ---------------------------------------------------
   upload(): void {
-    if (!this.file || this.uploading) {
+    if (!this.canUpload || !this.file) {
       return;
     }
 
     const form = new FormData();
     form.append('file', this.file, this.file.name);
+    if (this.encoding !== 'auto') {
+      form.append('encoding', this.encoding);
+    }
     if (this.override) {
-      form.append('override', 'true');
+      form.append('override', '1');
     }
 
     this.uploading = true;
@@ -147,17 +172,18 @@ export class CsvUploadPage implements OnInit {
           return;
         }
 
-        this.file = null;
-        this.router.navigate(['/csv-upload', Number(createdId)]);
+        this.clearFile();
+        this.router.navigate(['/igourmete', Number(createdId)]);
       },
       error: (err) => {
         this.uploading = false;
-        this.uploadError = err?.error?.message || 'Upload failed.';
+        this.uploadError =
+          err?.error?.message || 'Upload failed. Please check the DBF file and try again.';
       }
     });
   }
 
-  // ---- staging batch list (import_batch) ----------------------------------
+  // ---- staging batch list --------------------------------------------------
   loadBatches(): void {
     const params: any = { page: this.batchPage, pageSize: this.batchPageSize };
     if (this.batchStatus) {
@@ -181,7 +207,8 @@ export class CsvUploadPage implements OnInit {
         this.batches = [];
         this.batchTotal = 0;
         this.loadingBatches = false;
-        this.batchListError = err?.error?.message || 'Failed to load the staging batches.';
+        this.batchListError =
+          err?.error?.message || 'Failed to load the Igourmate staging batches.';
       }
     });
   }
@@ -191,15 +218,16 @@ export class CsvUploadPage implements OnInit {
     this.loadBatches();
   }
 
-  onBatchPageChange(): void {
+  onBatchPageChange(newPage: number): void {
+    this.batchPage = newPage;
     this.loadBatches();
   }
 
   openBatch(batchId: number): void {
-    this.router.navigate(['/csv-upload', batchId]);
+    this.router.navigate(['/igourmete', batchId]);
   }
 
-  // ---- template helpers ---------------------------------------------------
+  // ---- template helpers ----------------------------------------------------
   statusClass(status: string | null | undefined): string {
     if (status === 'COMMITTED') {
       return 'bg-success';

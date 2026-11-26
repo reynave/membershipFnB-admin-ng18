@@ -1,0 +1,168 @@
+<div *ngIf="loading" class="text-center py-5 text-muted">
+  <span class="spinner-border"></span>
+  <div class="small mt-2">Loading point entry...</div>
+</div>
+
+<div *ngIf="!loading && loadError" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <span class="small">{{ loadError }}</span>
+  <a routerLink="/point" class="btn btn-sm btn-outline-danger ms-auto">
+    <i class="bi bi-arrow-left me-1"></i>Back to Points
+  </a>
+</div>
+
+<div *ngIf="!loading && point">
+
+  <!-- Back + Header -->
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <button class="btn btn-sm btn-outline-secondary" (click)="history.back()">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </button>
+    <div>
+      <h5 class="fw-bold mb-0">
+        <i class="bi bi-coin text-primary me-2"></i>Point Detail
+      </h5>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0 small">
+          <li class="breadcrumb-item"><a routerLink="/point" class="text-decoration-none">Points</a></li>
+          <li class="breadcrumb-item active">#{{ point.id }}</li>
+        </ol>
+      </nav>
+    </div>
+  </div>
+
+  <div class="row g-3">
+
+    <!-- Point Entry -->
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white fw-medium border-bottom">
+          <i class="bi bi-coin me-2 text-muted"></i>Point Entry
+        </div>
+        <div class="card-body">
+          <div class="row g-2 text-center mb-3">
+            <div class="col-6">
+              <div class="bg-success bg-opacity-10 rounded-3 py-3">
+                <div class="text-success fw-bold fs-4">+{{ point.pointIn | number }}</div>
+                <div class="text-muted small">Point In</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-danger bg-opacity-10 rounded-3 py-3">
+                <div class="text-danger fw-bold fs-4">-{{ point.pointOut | number }}</div>
+                <div class="text-muted small">Point Out</div>
+              </div>
+            </div>
+          </div>
+
+          <dl class="row mb-0 small">
+            <dt class="col-5 text-muted">Point ID</dt>
+            <dd class="col-7">#{{ point.id }}</dd>
+
+            <dt class="col-5 text-muted">Transaction ID</dt>
+            <dd class="col-7">
+              <a *ngIf="point.transactionId" [routerLink]="['/transactions', point.transactionId]" class="text-decoration-none">
+                #{{ point.transactionId }}
+              </a>
+              <span *ngIf="!point.transactionId" class="text-muted">-</span>
+            </dd>
+
+            <dt class="col-5 text-muted">Tier</dt>
+            <dd class="col-7">
+              <span *ngIf="point.tierName" class="badge bg-primary">{{ point.tierName }}</span>
+              <span *ngIf="!point.tierName" class="text-muted">-</span>
+            </dd>
+
+            <dt class="col-5 text-muted">Point Date</dt>
+            <dd class="col-7">{{ point.transactionDate | date:'MMM d, y, h:mm a' }}</dd>
+
+            <dt class="col-5 text-muted">Input Date</dt>
+            <dd class="col-7">{{ point.inputDate | date:'MMM d, y, h:mm a' }}</dd>
+
+            <dt class="col-5 text-muted">Update Date</dt>
+            <dd class="col-7">{{ point.updateDate | date:'MMM d, y, h:mm a' }}</dd>
+
+            <dt class="col-5 text-muted">Notes</dt>
+            <dd class="col-7 text-muted">{{ point.note || '-' }}</dd>
+
+            <dt class="col-5 text-muted">Archived</dt>
+            <dd class="col-7">
+              <span *ngIf="point.archived === 0" class="badge bg-success-subtle text-success border border-success-subtle">No</span>
+              <span *ngIf="point.archived !== 0" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Yes</span>
+            </dd>
+
+            <dt class="col-5 text-muted">Status</dt>
+            <dd class="col-7">
+              <span *ngIf="point.status === 1" class="badge bg-success">Active</span>
+              <span *ngIf="point.status !== 1" class="badge bg-secondary">Inactive</span>
+            </dd>
+
+            <dt class="col-5 text-muted">Presence</dt>
+            <dd class="col-7">
+              <span *ngIf="point.presence === 1" class="badge bg-light text-dark border">Visible</span>
+              <span *ngIf="point.presence !== 1" class="badge bg-light text-dark border">Deleted</span>
+            </dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill Information + Member/Merchant -->
+    <div class="col-md-6">
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white fw-medium border-bottom">
+          <i class="bi bi-receipt me-2 text-muted"></i>Bill Information
+        </div>
+        <div class="card-body">
+          <dl class="row mb-0 small">
+            <dt class="col-5 text-muted">Bill No.</dt>
+            <dd class="col-7"><span class="font-monospace fw-bold">{{ point.bill || '-' }}</span></dd>
+
+            <dt class="col-5 text-muted">Transaction Amount</dt>
+            <dd class="col-7 fw-bold text-dark">Rp {{ point.totalAmount | number }}</dd>
+
+            <dt class="col-5 text-muted">Redeemed Amount</dt>
+            <dd class="col-7">Rp {{ point.totalRedeem | number }}</dd>
+
+            <dt class="col-5 text-muted">Bill Date</dt>
+            <dd class="col-7">{{ point.billDate || '-' }}</dd>
+
+            <dt class="col-5 text-muted">Source</dt>
+            <dd class="col-7">
+              <span *ngIf="point.syncType" class="badge bg-light text-dark border">{{ point.syncType }}</span>
+              <span *ngIf="!point.syncType" class="text-muted">-</span>
+            </dd>
+
+            <dt class="col-5 text-muted">Transaction Notes</dt>
+            <dd class="col-7 text-muted">{{ point.transactionNote || '-' }}</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <div class="text-muted small mb-1"><i class="bi bi-person-fill me-1"></i>Member</div>
+              <div class="fw-medium">{{ point.memberName }}</div>
+              <div class="text-muted small">{{ point.memberEmail }}</div>
+              <div class="text-muted small">{{ point.memberPhone }}</div>
+            </div>
+            <a [routerLink]="['/members', point.memberId]" class="btn btn-sm btn-outline-primary">View</a>
+          </div>
+          <hr class="my-2">
+          <div>
+            <div class="text-muted small mb-1"><i class="bi bi-shop me-1"></i>Merchant</div>
+            <div class="fw-medium">{{ point.merchantName }}</div>
+            <div class="text-muted small">#{{ point.merchantId }}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<div *ngIf="!loading && !point && !loadError" class="text-center py-5 text-muted">Data not found.</div>

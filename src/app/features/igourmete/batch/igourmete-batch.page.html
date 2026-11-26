@@ -1,0 +1,278 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div>
+    <h5 class="fw-bold mb-0">
+      <i class="bi bi-database-check text-primary me-2"></i>Igourmate staging batch #{{ batchId }}
+    </h5>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item">
+          <a routerLink="/igourmete" class="text-decoration-none">Igourmate Import</a>
+        </li>
+        <li class="breadcrumb-item active">Batch #{{ batchId }}</li>
+      </ol>
+    </nav>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="badge bg-light text-dark border fs-6">Step 2 of 2 &mdash; review &amp; commit</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="reloadAll()"
+            [disabled]="loadingBatch || loadingRows">
+      <i class="bi bi-arrow-clockwise me-1"></i>Reload
+    </button>
+    <a routerLink="/igourmete" class="btn btn-sm btn-primary">
+      <i class="bi bi-cloud-upload me-1"></i>Upload another DBF
+    </a>
+    <button type="button" class="btn btn-sm btn-warning"
+            *ngIf="batch?.status === 'STAGED'"
+            (click)="commit()" [disabled]="!canCommit">
+      <span *ngIf="committing" class="spinner-border spinner-border-sm me-1"></span>
+      <i *ngIf="!committing" class="bi bi-arrow-right-circle me-1"></i>Commit batch
+    </button>
+  </div>
+</div>
+
+<div *ngIf="notFound" class="alert alert-warning d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>
+    <div class="fw-semibold">Batch #{{ batchId }} was not found.</div>
+    <div class="small">
+      The staging batch may have been deleted, committed, or never existed.
+      <a routerLink="/igourmete" class="alert-link">Go back to the upload page</a>.
+    </div>
+  </div>
+</div>
+
+<div *ngIf="loadError && !notFound" class="alert alert-danger d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>{{ loadError }}</div>
+</div>
+
+<div *ngIf="commitError" class="alert alert-danger d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>
+    <div class="fw-semibold">Commit failed</div>
+    <div class="small">{{ commitError }}</div>
+  </div>
+</div>
+
+<div *ngIf="commitResult" class="alert alert-success">
+  <div class="fw-semibold">
+    <i class="bi bi-check2-circle me-1"></i>Batch #{{ batchId }} committed
+  </div>
+  <div class="small">
+    {{ commitResult.inserted | number }} transaction row(s) inserted
+    &middot; {{ commitResult.updated | number }} updated
+    &middot; {{ commitResult.skipped | number }} skipped
+  </div>
+  <div class="small" *ngIf="commitResult.message">{{ commitResult.message }}</div>
+</div>
+
+<!-- ===== Batch summary ===== -->
+<div class="card border-0 shadow-sm mb-3" *ngIf="!notFound">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-semibold"><i class="bi bi-clipboard-data me-1"></i>Batch summary</span>
+      <span *ngIf="batch" class="badge" [ngClass]="statusClass(batch.status)">{{ batch.status }}</span>
+      <span *ngIf="batch" class="small text-muted text-truncate" style="max-width: 320px;">
+        <i class="bi bi-file-earmark-binary me-1"></i>{{ batch.fileName }}
+      </span>
+      <span *ngIf="loadingBatch" class="spinner-border spinner-border-sm text-primary"></span>
+    </div>
+    <span *ngIf="batch" class="badge bg-light text-dark border">{{ datasetName }}</span>
+  </div>
+
+  <div class="card-body" *ngIf="batch">
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 small">
+      <div>
+        <div class="text-muted">Dataset</div>
+        <div class="fw-semibold">{{ datasetName }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Encoding</div>
+        <div class="fw-semibold"><code>{{ batch.encoding || '-' }}</code></div>
+      </div>
+      <div>
+        <div class="text-muted">DBF records</div>
+        <div class="fw-semibold">{{ batch.recordCount | number }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Staged rows</div>
+        <div class="fw-semibold">{{ batch.rowCount | number }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Issues</div>
+        <div class="fw-semibold">
+          <span class="badge bg-danger me-1">{{ batch.errorCount || 0 }} E</span>
+          <span class="badge bg-warning text-dark">{{ batch.warningCount || 0 }} W</span>
+        </div>
+      </div>
+      <div>
+        <div class="text-muted">Fields</div>
+        <div class="fw-semibold">{{ columns.length | number }}</div>
+      </div>
+    </div>
+
+    <div class="row row-cols-2 row-cols-md-4 g-2 small mt-1">
+      <div>
+        <div class="text-muted">Uploaded</div>
+        <div class="fw-semibold">{{ batch.uploadedAt || '-' }}</div>
+        <div class="text-muted" *ngIf="batch.uploadedBy">by {{ batch.uploadedBy }}</div>
+      </div>
+      <div>
+        <div class="text-muted">DBF last updated</div>
+        <div class="fw-semibold">{{ batch.dbfLastUpdated || '-' }}</div>
+      </div>
+      <div>
+        <div class="text-muted">DBF version</div>
+        <div class="fw-semibold">{{ batch.dbfVersionLabel || '-' }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Committed</div>
+        <div class="fw-semibold">{{ batch.committedAt || '-' }}</div>
+      </div>
+    </div>
+
+    <div *ngIf="batch.notices?.length" class="alert alert-warning mt-3 mb-0 small">
+      <div class="fw-semibold mb-1">
+        <i class="bi bi-info-circle me-1"></i>{{ batch.notices.length }} note(s) from the parser
+      </div>
+      <ul class="mb-0 ps-3">
+        <li *ngFor="let notice of batch.notices">{{ notice }}</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card-body text-muted small" *ngIf="!batch && loadingBatch">
+    <span class="spinner-border spinner-border-sm me-2"></span>Loading the staging batch&hellip;
+  </div>
+</div>
+
+<!-- ===== Staged rows / field schema ===== -->
+<div class="card border-0 shadow-sm" *ngIf="!notFound">
+  <div class="card-header bg-white">
+    <ul class="nav nav-tabs card-header-tabs">
+      <li class="nav-item">
+        <a class="nav-link" href="javascript:void(0)"
+           [class.active]="activeTab === 'rows'" (click)="setTab('rows')">
+          <i class="bi bi-table me-1"></i>Staged rows
+          <span class="badge bg-light text-dark border ms-1">{{ rowTotal | number }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="javascript:void(0)"
+           [class.active]="activeTab === 'schema'" (click)="setTab('schema')">
+          <i class="bi bi-list-columns-reverse me-1"></i>Field schema
+          <span class="badge bg-light text-dark border ms-1">{{ columns.length | number }}</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Rows -->
+  <div class="card-body p-0" *ngIf="activeTab === 'rows'">
+    <div class="d-flex flex-wrap align-items-end gap-2 p-3 border-bottom">
+      <div>
+        <label class="form-label small text-muted mb-1">Severity</label>
+        <select class="form-select form-select-sm" [(ngModel)]="rowSeverity"
+                (ngModelChange)="onRowFilterChange()">
+          <option value="">All</option>
+          <option value="ERROR">Error</option>
+          <option value="WARNING">Warning</option>
+          <option value="OK">OK</option>
+        </select>
+      </div>
+      <div class="flex-grow-1" style="min-width: 220px;">
+        <label class="form-label small text-muted mb-1">Search any column</label>
+        <input type="text" class="form-control form-control-sm" placeholder="e.g. member id or name"
+               [(ngModel)]="rowSearch" (keyup.enter)="onRowFilterChange()">
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" (click)="onRowFilterChange()"
+              [disabled]="loadingRows">
+        <i class="bi bi-search me-1"></i>Filter
+      </button>
+      <div class="d-flex align-items-center gap-1">
+        <label class="small text-muted mb-0">Rows</label>
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="rowPageSize"
+                (ngModelChange)="onRowFilterChange()">
+          <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
+        </select>
+      </div>
+      <span *ngIf="loadingRows" class="spinner-border spinner-border-sm text-primary mb-1"></span>
+    </div>
+
+    <div *ngIf="!loadingRows && !rows.length" class="alert alert-light border m-3 mb-0 small">
+      <i class="bi bi-info-circle me-1"></i>
+      No staged rows match the current filter. Batch #{{ batchId }} has
+      {{ batch?.rowCount || 0 }} staged row(s) in <code>dbf_igourmete_daily</code>.
+    </div>
+
+    <div class="table-responsive" style="max-height: 560px; overflow: auto;">
+      <table class="table table-sm table-striped table-hover mb-0 small align-middle">
+        <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
+          <tr>
+            <th style="width: 70px;">Row</th>
+            <th style="width: 90px;">Severity</th>
+            <th *ngFor="let column of columns" class="text-nowrap">{{ column.name }}</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows">
+            <td class="text-muted">{{ row.rowNo }}</td>
+            <td>
+              <span *ngIf="row.severity" class="badge" [ngClass]="severityClass(row.severity)">
+                {{ row.severity }}
+              </span>
+              <span *ngIf="!row.severity" class="text-muted">-</span>
+            </td>
+            <td *ngFor="let column of columns" class="text-nowrap">{{ row.data[column.name] }}</td>
+            <td class="text-muted" [title]="row.message || ''">{{ row.message || '' }}</td>
+          </tr>
+          <tr *ngIf="loadingRows">
+            <td [attr.colspan]="columns.length + 3" class="text-center text-muted py-4">
+              <span class="spinner-border spinner-border-sm me-2"></span>Loading rows&hellip;
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <small class="text-muted">{{ rowTotal | number }} row(s) in staging</small>
+      <ngb-pagination [collectionSize]="rowTotal" [page]="rowPage" [pageSize]="rowPageSize"
+                      [maxSize]="5" [boundaryLinks]="true" size="sm" class="mb-0"
+                      (pageChange)="onRowPageChange($event)"></ngb-pagination>
+    </div>
+  </div>
+
+  <!-- Field schema -->
+  <div class="card-body p-0" *ngIf="activeTab === 'schema'">
+    <div class="table-responsive" style="max-height: 560px; overflow: auto;">
+      <table class="table table-sm table-hover mb-0 small align-middle">
+        <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
+          <tr>
+            <th style="width: 56px;">#</th>
+            <th>Field name</th>
+            <th style="width: 80px;">Type</th>
+            <th style="width: 90px;" class="text-end">Length</th>
+            <th style="width: 90px;" class="text-end">Decimals</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let column of columns; let i = index">
+            <td class="text-muted">{{ i + 1 }}</td>
+            <td class="fw-semibold font-monospace">{{ column.name }}</td>
+            <td><code>{{ column.type }}</code></td>
+            <td class="text-end">{{ column.length }}</td>
+            <td class="text-end">{{ column.decimals }}</td>
+          </tr>
+          <tr *ngIf="!columns.length">
+            <td colspan="5" class="text-center text-muted py-4">
+              No field schema available for this batch.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+

@@ -87,7 +87,7 @@
             <th class="px-3 text-muted fw-medium" style="font-size: 12px;">ID</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">TYPE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">BILL / TXN NO.</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">MEMBER</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">MEMBER ID</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">MERCHANT</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">TXN AMOUNT</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">POINT IN</th>
@@ -103,24 +103,24 @@
               <span *ngIf="t.pointIn > 0" class="badge bg-success-subtle text-success border border-success-subtle small">
                 <i class="bi bi-arrow-up-circle-fill me-1"></i>Point In
               </span>
-              <span *ngIf="t.pointOut > 0" class="badge bg-danger-subtle text-danger border border-danger-subtle small">
+              <span *ngIf="t.pointOut > 0 || t.totalRedeem > 0" class="badge bg-danger-subtle text-danger border border-danger-subtle small">
                 <i class="bi bi-arrow-down-circle-fill me-1"></i>Redeem
               </span>
             </td>
             <td>
               <span class="font-monospace small fw-medium">{{ t.bill }}</span>
             </td>
-            <td class="small">{{ t.memberName }}</td>
+            <td class="small">{{ t.memberId }}</td>
             <td class="small text-muted">{{ t.merchantName }}</td>
-            <td class="fw-medium">{{ t.totalAmount | number }}</td>
+            <td class="fw-medium  text-end">{{ t.totalAmount | number }}</td>
             <td>
-              <span *ngIf="t.pointIn > 0" class="text-success fw-medium small">
+              <span *ngIf="t.pointIn > 0" class="text-success fw-medium small  text-end">
                 +{{ t.pointIn | number }}
               </span>
               <span *ngIf="!(t.pointIn > 0)" class="text-muted small">-</span>
             </td>
             <td>
-              <span *ngIf="t.pointOut > 0" class="text-danger fw-medium small">
+              <span *ngIf="t.pointOut > 0" class="text-danger fw-medium small text-end">
                 -{{ t.pointOut | number }}
               </span>
               <span *ngIf="!(t.pointOut > 0)" class="text-muted small">-</span>

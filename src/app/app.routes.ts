@@ -15,8 +15,10 @@ import { VoucherDetailPage } from './features/vouchers/detail/voucher-detail.pag
 import { PromosListPage } from './features/promos/list/promos-list.page';
 import { PromoDetailPage } from './features/promos/detail/promo-detail.page';
 import { ReportsPage } from './features/reports/reports.page';
-import { CsvUploadPage } from './features/csv-upload/csv-upload.page';
-import { CsvUploadBatchPage } from './features/csv-upload/batch/csv-upload-batch.page';
+import { PointsListPage } from './features/points/list/points-list.page';
+import { PointDetailPage } from './features/points/detail/point-detail.page';
+import { IgourmetePage } from './features/igourmete/igourmete.page';
+import { IgourmeteBatchPage } from './features/igourmete/batch/igourmete-batch.page';
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -41,8 +43,10 @@ export const routes: Routes = [
 			{ path: 'users', component: UsersListPage },
 			{ path: 'users/:id', component: UserDetailPage },
 			{ path: 'reports', component: ReportsPage },
-			{ path: 'csv-upload', component: CsvUploadPage },
-			{ path: 'csv-upload/:batchId', component: CsvUploadBatchPage },
+			{ path: 'point', component: PointsListPage },
+			{ path: 'point/:id', component: PointDetailPage },
+			{ path: 'igourmete', component: IgourmetePage },
+			{ path: 'igourmete/:batchId', component: IgourmeteBatchPage },
 		]
 	},
 	{ path: '**', redirectTo: 'login' }
