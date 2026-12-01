@@ -5,11 +5,11 @@ import { FormsModule } from '@angular/forms';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
-
+import { CommonModule } from '@angular/common';
 @Component({
   selector: 'app-members-list',
   standalone: true,
-  imports: [RouterLink, NgFor, NgClass, NgIf, FormsModule, NgbPaginationModule],
+  imports: [RouterLink, NgFor, NgClass, NgIf, FormsModule, NgbPaginationModule, CommonModule],
   templateUrl: './members-list.page.html'
 })
 export class MembersListPage implements OnInit {

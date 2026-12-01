@@ -4,11 +4,11 @@ import { NgFor, NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../../environments/environment';
-
+import { CommonModule } from '@angular/common';
 @Component({
   selector: 'app-user-detail',
   standalone: true,
-  imports: [RouterLink, NgFor, NgIf, FormsModule],
+  imports: [RouterLink, NgFor, NgIf, FormsModule, CommonModule],
   templateUrl: './user-detail.page.html'
 })
 export class UserDetailPage implements OnInit {
@@ -18,6 +18,7 @@ environment = environment;
   user: any = null;
   tokens: any[] = [];
   merchants: any[] = [];
+  loginHistory: any[] = [];
   loading = false;
   showCreateForm = false;
   selectedMerchantId = '';
@@ -40,6 +41,7 @@ environment = environment;
         this.user = res.data?.user;
         this.tokens = res.data?.tokens || [];
         this.merchants = res.data?.merchants || [];
+        this.loginHistory = res.data?.loginHistory || [];
         this.loading = false;
       },
       error: ()    => { this.loading = false; }

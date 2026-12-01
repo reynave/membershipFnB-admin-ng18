@@ -18,7 +18,7 @@
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body py-2">
     <div class="row g-2 align-items-center">
-      <div class="col-md-5">
+      <div class="col-md-10">
         <div class="input-group input-group-sm">
           <span class="input-group-text bg-white">
             <i class="bi bi-search text-muted"></i>
@@ -28,7 +28,7 @@
                  [(ngModel)]="search" (keyup.enter)="onSearch()">
         </div>
       </div>
-      <div class="col-md-3">
+      <!-- <div class="col-md-3">
         <select class="form-select form-select-sm" [(ngModel)]="filterTier" (change)="onSearch()">
           <option value="">All Tiers</option>
           <option value="1">Blue</option>
@@ -36,16 +36,10 @@
           <option value="3">Gold</option>
           <option value="4">Platinum</option>
         </select>
-      </div>
-      <div class="col-md-2">
-        <select class="form-select form-select-sm">
-          <option value="">All Status</option>
-          <option value="1">Active</option>
-          <option value="0">Inactive</option>
-        </select>
-      </div>
-      <div class="col-md-2 text-end">
-        <button class="btn btn-sm btn-outline-secondary" (click)="search='';filterTier='';onSearch()">
+      </div> -->
+     
+      <div class="col-md-2 text-end d-grid">
+        <button class="btn btn-sm btn-outline-secondary  " (click)="search='';filterTier='';onSearch()">
           <i class="bi bi-arrow-clockwise"></i> Reset
         </button>
       </div>
@@ -61,12 +55,12 @@
         <thead class="table-light">
           <tr>
             <th class="px-3 text-muted fw-medium" style="font-size: 12px;">ID</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">NAME</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">EMAIL</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">NAME</th> 
             <th class="text-muted fw-medium" style="font-size: 12px;">PHONE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">TIER</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">ACTIVATION</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">JOINED</th>
+            <th class="text-muted fw-medium text-end" style="font-size: 12px;">TOTAL TRANSACTIONS</th>
             <th class="text-muted fw-medium" style="font-size: 12px;"></th>
           </tr>
         </thead>
@@ -74,15 +68,9 @@
           <tr *ngFor="let m of members">
             <td class="px-3 text-muted small">#{{ m.id }}</td>
             <td>
-              <div class="d-flex align-items-center gap-2">
-                <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold"
-                     style="width: 32px; height: 32px; font-size: 13px;">
-                  {{ m.name.charAt(0).toUpperCase() }}
-                </div>
-                <span class="fw-medium">{{ m.name }}</span>
-              </div>
+              <span class="fw-medium">{{ m.name }}</span>
             </td>
-            <td class="text-muted small">{{ m.email }}</td>
+          
             <td class="small">{{ m.phone }}</td>
             <td>
               <span [class]="tierBadge(m.tierName)">{{ m.tierName || '-' }}</span>
@@ -95,7 +83,8 @@
                 <i class="bi bi-clock me-1"></i>Pending
               </span>
             </td>
-            <td class="text-muted small">{{ m.inputDate }}</td>
+            <td class="text-muted small">{{ m.inputDate | date:'yyyy-MM-dd' }}</td>
+            <td class="text-muted small text-end ">{{ m.totalTransactions  | number }}</td>
             <td>
               <a [routerLink]="['/members', m.id]" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-eye me-1"></i>Detail

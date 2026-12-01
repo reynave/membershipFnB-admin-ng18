@@ -1,0 +1,280 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div>
+    <h5 class="fw-bold mb-0">
+      <i class="bi bi-database-check text-primary me-2"></i>EpixPOS staging batch #{{ batchId }}
+    </h5>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item">
+          <a routerLink="/epicpos" class="text-decoration-none">EpixPOS Sync</a>
+        </li>
+        <li class="breadcrumb-item active">Batch #{{ batchId }}</li>
+      </ol>
+    </nav>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="badge bg-light text-dark border fs-6">Step 2 of 2 &mdash; review &amp; commit</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="reloadAll()"
+            [disabled]="loadingBatch || loadingRows">
+      <i class="bi bi-arrow-clockwise me-1"></i>Reload
+    </button>
+    <a routerLink="/epicpos" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-arrow-left me-1"></i>All batches
+    </a>
+    <button type="button" class="btn btn-sm btn-outline-danger"
+            *ngIf="batch?.status === 'STAGED'"
+            (click)="removeBatch()" [disabled]="!canDelete">
+      <span *ngIf="deleting" class="spinner-border spinner-border-sm me-1"></span>
+      <i *ngIf="!deleting" class="bi bi-trash me-1"></i>Delete batch
+    </button>
+    <button type="button" class="btn btn-sm btn-warning"
+            *ngIf="batch?.status === 'STAGED'"
+            (click)="commit()" [disabled]="!canCommit">
+      <span *ngIf="committing" class="spinner-border spinner-border-sm me-1"></span>
+      <i *ngIf="!committing" class="bi bi-arrow-right-circle me-1"></i>Commit batch
+    </button>
+  </div>
+</div>
+
+<div *ngIf="notFound" class="alert alert-warning d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>
+    <div class="fw-semibold">Batch #{{ batchId }} was not found.</div>
+    <div class="small">
+      The staging batch may have been deleted or never existed.
+      <a routerLink="/epicpos" class="alert-link">Go back to the staging list</a>.
+    </div>
+  </div>
+</div>
+
+<div *ngIf="loadError && !notFound" class="alert alert-danger d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>{{ loadError }}</div>
+</div>
+
+<div *ngIf="commitError" class="alert alert-danger d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>
+    <div class="fw-semibold">Commit failed</div>
+    <div class="small">{{ commitError }}</div>
+  </div>
+</div>
+
+<div *ngIf="deleteError" class="alert alert-danger d-flex align-items-start gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>
+    <div class="fw-semibold">Delete failed</div>
+    <div class="small">{{ deleteError }}</div>
+  </div>
+</div>
+
+<div *ngIf="commitResult" class="alert alert-success">
+  <div class="fw-semibold">
+    <i class="bi bi-check2-circle me-1"></i>Batch #{{ batchId }} committed
+  </div>
+  <div class="small">
+    {{ commitResult.inserted | number }} transaction row(s) inserted
+    &middot; {{ commitResult.updated | number }} updated
+    &middot; {{ commitResult.skipped | number }} skipped
+  </div>
+  <div class="small" *ngIf="commitResult.transactions">
+    <i class="bi bi-shop me-1"></i>syncType <code>{{ commitResult.transactions.syncType }}</code>
+    &middot; merchantId {{ commitResult.transactions.merchantId }}
+  </div>
+  <div class="small" *ngIf="commitResult.message">{{ commitResult.message }}</div>
+</div>
+
+<!-- ===== Batch summary ===== -->
+<div class="card border-0 shadow-sm mb-3" *ngIf="!notFound">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-semibold"><i class="bi bi-clipboard-data me-1"></i>Batch summary</span>
+      <span *ngIf="batch" class="badge" [ngClass]="statusClass(batch.status)">{{ batch.status }}</span>
+      <span *ngIf="batch" class="small text-muted text-truncate" style="max-width: 320px;">
+        <i class="bi bi-shop me-1"></i>{{ batch.outletCode || '-' }}
+      </span>
+      <span *ngIf="loadingBatch" class="spinner-border spinner-border-sm text-primary"></span>
+    </div>
+    <span *ngIf="batch" class="badge bg-light text-dark border">{{ batch.source }}</span>
+  </div>
+
+  <div class="card-body" *ngIf="batch">
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 small">
+      <div>
+        <div class="text-muted">Source</div>
+        <div class="fw-semibold">{{ batch.source }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Outlet</div>
+        <div class="fw-semibold font-monospace">{{ batch.outletCode || '-' }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Window</div>
+        <div class="fw-semibold">{{ windowLabel }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Staged rows</div>
+        <div class="fw-semibold">{{ batch.rowCount | number }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Severity</div>
+        <div class="fw-semibold text-nowrap">
+          <span class="badge bg-success me-1">{{ batch.okCount || 0 }} OK</span>
+          <span class="badge bg-warning text-dark me-1">{{ batch.warningCount || 0 }} W</span>
+          <span class="badge bg-danger">{{ batch.errorCount || 0 }} E</span>
+        </div>
+      </div>
+      <div>
+        <div class="text-muted">Fingerprint</div>
+        <div class="fw-semibold font-monospace text-truncate" style="max-width: 220px;"
+             [title]="batch.fingerprint">{{ batch.fingerprint || '-' }}</div>
+      </div>
+    </div>
+
+    <div class="row row-cols-2 row-cols-md-4 g-2 small mt-1">
+      <div>
+        <div class="text-muted">Pushed</div>
+        <div class="fw-semibold">{{ batch.createdAt || '-' }}</div>
+        <div class="text-muted" *ngIf="batch.createdBy">by {{ batch.createdBy }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Committed</div>
+        <div class="fw-semibold">{{ batch.committedAt || '-' }}</div>
+        <div class="text-muted" *ngIf="batch.committedBy">by {{ batch.committedBy }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Batch id</div>
+        <div class="fw-semibold">#{{ batch.batchId }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Can commit</div>
+        <div class="fw-semibold">
+          <span class="badge" [ngClass]="batch.canCommit ? 'bg-success' : 'bg-secondary'">
+            {{ batch.canCommit ? 'Yes' : 'No' }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="batch.errorCount > 0" class="alert alert-danger mt-3 mb-0 small">
+      <i class="bi bi-exclamation-octagon me-1"></i>
+      This batch has {{ batch.errorCount }} ERROR row(s) and cannot be committed.
+      Fix the data in the POS and push it again, or delete this STAGED batch.
+    </div>
+  </div>
+
+  <div class="card-body text-muted small" *ngIf="!batch && loadingBatch">
+    <span class="spinner-border spinner-border-sm me-2"></span>Loading the staging batch&hellip;
+  </div>
+</div>
+
+
+<!-- ===== Staged checks ===== -->
+<div class="card border-0 shadow-sm" *ngIf="!notFound">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span class="fw-semibold">
+      <i class="bi bi-table me-1"></i>Staged checks
+      <span class="badge bg-light text-dark border ms-1">{{ rowTotal | number }}</span>
+    </span>
+    <span class="small text-muted">
+      Rows are stored in <code>epicpos_check_daily</code> for batch #{{ batchId }}
+    </span>
+  </div>
+
+  <div class="card-body p-0">
+    <div class="d-flex flex-wrap align-items-end gap-2 p-3 border-bottom">
+      <div>
+        <label class="form-label small text-muted mb-1">Severity</label>
+        <select class="form-select form-select-sm" [(ngModel)]="rowSeverity"
+                (ngModelChange)="onRowFilterChange()">
+          <option value="">All</option>
+          <option value="ERROR">Error</option>
+          <option value="WARNING">Warning</option>
+          <option value="OK">OK</option>
+        </select>
+      </div>
+      <div class="flex-grow-1" style="min-width: 240px;">
+        <label class="form-label small text-muted mb-1">Search bill / check UID / member / message</label>
+        <input type="text" class="form-control form-control-sm" placeholder="e.g. GTL_GADING_SERPONG.20260915.10001"
+               [(ngModel)]="rowSearch" (keyup.enter)="onRowFilterChange()">
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" (click)="onRowFilterChange()"
+              [disabled]="loadingRows">
+        <i class="bi bi-search me-1"></i>Filter
+      </button>
+      <div class="d-flex align-items-center gap-1">
+        <label class="small text-muted mb-0">Rows</label>
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="rowPageSize"
+                (ngModelChange)="onRowFilterChange()">
+          <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
+        </select>
+      </div>
+      <span *ngIf="loadingRows" class="spinner-border spinner-border-sm text-primary mb-1"></span>
+    </div>
+
+    <div *ngIf="!loadingRows && !rows.length" class="alert alert-light border m-3 mb-0 small">
+      <i class="bi bi-info-circle me-1"></i>
+      No staged rows match the current filter. Batch #{{ batchId }} has
+      {{ batch?.rowCount || 0 }} staged row(s) in <code>epicpos_check_daily</code>.
+    </div>
+
+    <div class="table-responsive" style="max-height: 560px; overflow: auto;">
+      <table class="table table-sm table-striped table-hover mb-0 small align-middle">
+        <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
+          <tr>
+            <th style="width: 60px;">Row</th>
+            <th style="width: 90px;">Severity</th>
+            <th style="width: 90px;">Check ID</th>
+            <th>Bill</th>
+            <th style="width: 190px;">Member ID</th>
+            <th class="text-end" style="width: 110px;">Total</th>
+            <th style="width: 160px;">Bill date</th>
+            <th style="width: 110px;">Note</th>
+            <th>Message</th>
+            <th style="width: 80px;">Payload</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows">
+            <td class="text-muted">{{ row.rowNo }}</td>
+            <td>
+              <span *ngIf="row.severity" class="badge" [ngClass]="severityClass(row.severity)">
+                {{ row.severity }}
+              </span>
+              <span *ngIf="!row.severity" class="text-muted">-</span>
+            </td>
+            <td class="font-monospace">{{ row.checkId || '-' }}</td>
+            <td class="font-monospace text-nowrap" [title]="row.checkUid || ''">{{ row.bill || '-' }}</td>
+            <td class="font-monospace">{{ row.memberId || '-' }}</td>
+            <td class="text-end">{{ row.totalAmount | number }}</td>
+            <td class="text-nowrap">{{ row.billDate || '-' }}</td>
+            <td class="text-muted text-truncate" style="max-width: 110px;" [title]="row.note || ''">
+              {{ row.note || '-' }}
+            </td>
+            <td class="text-muted" [title]="row.message || ''">{{ row.message || '' }}</td>
+            <td>
+              <details>
+                <summary class="small text-primary" style="cursor: pointer;">JSON</summary>
+                <pre class="small mb-0 mt-1 p-2 bg-light border rounded"
+                     style="max-width: 420px; max-height: 220px; overflow: auto; white-space: pre-wrap;">{{ row.data | json }}</pre>
+              </details>
+            </td>
+          </tr>
+          <tr *ngIf="loadingRows">
+            <td colspan="10" class="text-center text-muted py-4">
+              <span class="spinner-border spinner-border-sm me-2"></span>Loading rows&hellip;
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <small class="text-muted">{{ rowTotal | number }} row(s) in staging</small>
+      <ngb-pagination [collectionSize]="rowTotal" [page]="rowPage" [pageSize]="rowPageSize"
+                      [maxSize]="5" [boundaryLinks]="true" size="sm" class="mb-0"
+                      (pageChange)="onRowPageChange($event)"></ngb-pagination>
+    </div>
+  </div>
+</div>
+

@@ -19,6 +19,8 @@ import { PointsListPage } from './features/points/list/points-list.page';
 import { PointDetailPage } from './features/points/detail/point-detail.page';
 import { IgourmetePage } from './features/igourmete/igourmete.page';
 import { IgourmeteBatchPage } from './features/igourmete/batch/igourmete-batch.page';
+import { EpicposPage } from './features/epicpos/epicpos.page';
+import { EpicposBatchPage } from './features/epicpos/batch/epicpos-batch.page';
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -47,6 +49,10 @@ export const routes: Routes = [
 			{ path: 'point/:id', component: PointDetailPage },
 			{ path: 'igourmete', component: IgourmetePage },
 			{ path: 'igourmete/:batchId', component: IgourmeteBatchPage },
+
+			{ path: 'epicpos', component: EpicposPage },
+			{ path: 'epicpos/:batchId', component: EpicposBatchPage },
+
 		]
 	},
 	{ path: '**', redirectTo: 'login' }

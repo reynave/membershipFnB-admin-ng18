@@ -8,9 +8,9 @@
     <div class="px-3 py-3 border-bottom border-secondary">
       <div class="fw-bold text-white fs-6 d-flex align-items-center gap-2">
         <i class="bi bi-shield-check text-primary"></i>
-        Admin Panel
+        Membership Admin
       </div>
-      <div class="text-secondary" style="font-size: 11px;">Membership System</div>
+      <div class="text-light" style="font-size: 11px;"><i class="bi bi-code text-light"></i> Build ver {{ version }}   </div>
     </div>
 
     <!-- Nav Links -->
@@ -86,12 +86,16 @@
           <span>Igourmate DBF</span>
         </a>
       </li>
+      <li class="nav-item">
+        <a routerLink="/epicpos" routerLinkActive="bg-primary text-white"
+           class="nav-link text-white-50 px-3 py-2 rounded d-flex align-items-center gap-2">
+          <i class="bi bi-arrow-repeat"></i>
+          <span>EpixPOS Sync</span>
+        </a>
+      </li>
     </ul>
 
-    <!-- Footer -->
-    <div class="px-3 py-2 border-top border-secondary">
-      <small class="text-secondary">v{{ version }} &bull; Admin Panel</small>
-    </div>
+    
   </nav>
 
   <!-- ===== MAIN AREA ===== -->

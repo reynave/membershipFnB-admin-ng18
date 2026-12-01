@@ -14,19 +14,46 @@ import { environment } from '../../../../environments/environment';
 })
 export class TransactionsListPage implements OnInit {
   search = '';
-  filterType = '';
+  outletCode = '';
+  outlets: string[] = [];
   page = 1;
   pageSize = 10;
   total = 0;
   transactions: any[] = [];
   loading = false;
+  hasFiltered = false;
   inputDateFrom: NgbDateStruct | null = null;
   inputDateTo: NgbDateStruct | null = null;
   private readonly minDateFloor: NgbDateStruct = { year: 1900, month: 1, day: 1 };
 
   constructor(private http: HttpClient) {}
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    // Default rentang = kemarin s/d hari ini, tapi tabel sengaja dibiarkan kosong
+    // sampai user menekan tombol Filter.
+    this.applyDefaultDates();
+    this.loadOutlets();
+  }
+
+  /**
+   * Isi dropdown "Select Outlet" dari GET /api/admin/transactions/outlets
+   * (distinct `transaction.outletCode`, urut A-Z). Gagal load tidak
+   * menggagalkan halaman — dropdown cukup berisi "All Outlets".
+   */
+  private loadOutlets(): void {
+    this.http.get<any>(`${environment.apiBaseUrl}/admin/transactions/outlets`).subscribe({
+      next: (res) => {
+        const rows = Array.isArray(res.data?.rows) ? res.data.rows : [];
+        this.outlets = rows
+          .map((row: any) => String(row ?? '').trim())
+          .filter((code: string) => code !== '');
+        if (this.outletCode && !this.outlets.includes(this.outletCode)) {
+          this.outletCode = '';
+        }
+      },
+      error: () => { this.outlets = []; }
+    });
+  }
 
   load(): void {
     this.loading = true;
@@ -34,7 +61,9 @@ export class TransactionsListPage implements OnInit {
     if (this.search.trim()) {
       params.search = this.search.trim();
     }
-    if (this.filterType) params['type'] = this.filterType;
+    if (this.outletCode) {
+      params.outletCode = this.outletCode;
+    }
     const inputDateFrom = this.toApiDate(this.inputDateFrom);
     const inputDateTo = this.toApiDate(this.inputDateTo);
     if (inputDateFrom) {
@@ -50,26 +79,29 @@ export class TransactionsListPage implements OnInit {
     });
   }
 
-  onFilterChange(): void { this.page = 1; this.load(); }
-  onReset(): void {
-    this.search = '';
-    this.filterType = '';
-    this.inputDateFrom = null;
-    this.inputDateTo = null;
+  onFilterChange(): void {
+    this.hasFiltered = true;
     this.page = 1;
     this.load();
+  }
+
+  onReset(): void {
+    this.search = '';
+    this.outletCode = '';
+    this.applyDefaultDates();
+    this.onFilterChange();
   }
 
   onInputDateFromChange(): void {
     if (this.inputDateFrom && this.inputDateTo && this.compareDateStruct(this.inputDateTo, this.inputDateFrom) < 0) {
       this.inputDateTo = this.inputDateFrom;
     }
-
-    this.onFilterChange();
   }
 
   onInputDateToChange(): void {
-    this.onFilterChange();
+    if (this.inputDateFrom && this.inputDateTo && this.compareDateStruct(this.inputDateTo, this.inputDateFrom) < 0) {
+      this.inputDateTo = this.inputDateFrom;
+    }
   }
 
   get inputDateToMinDate(): NgbDateStruct {
@@ -77,6 +109,18 @@ export class TransactionsListPage implements OnInit {
   }
 
   onPageChange(): void { this.load(); }
+
+  private applyDefaultDates(): void {
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+
+    this.inputDateFrom = this.toNgbDate(yesterday);
+    this.inputDateTo = this.toNgbDate(today);
+  }
+
+  private toNgbDate(value: Date): NgbDateStruct {
+    return { year: value.getFullYear(), month: value.getMonth() + 1, day: value.getDate() };
+  }
 
   private toApiDate(value: NgbDateStruct | null): string | null {
     if (!value) {

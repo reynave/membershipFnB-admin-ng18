@@ -18,6 +18,17 @@
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body py-2">
     <div class="row g-2 align-items-center">
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-1">Select Outlet</label>
+        <div class="input-group input-group-sm">
+          <select class="form-select" [(ngModel)]="outletCode" (change)="onFilterChange()"
+                  title="Filter transaksi per outlet">
+            <option value="">All Outlets</option>
+            <option *ngFor="let outlet of outlets" [value]="outlet">{{ outlet }}</option>
+          </select>
+        </div>
+      </div>
+
       <div class="col-md-4">
         <label class="form-label small text-muted mb-1">Search</label>
         <div class="input-group input-group-sm">
@@ -25,14 +36,7 @@
           <input type="text" class="form-control border-start-0" placeholder="Search bill, member name..." [(ngModel)]="search" (keyup.enter)="onFilterChange()">
         </div>
       </div>
-      <div class="col-md-3">
-        <label class="form-label small text-muted mb-1">Type</label>
-        <select class="form-select form-select-sm" [(ngModel)]="filterType" (change)="onFilterChange()">
-          <option value="">All Types</option>
-          <option value="point_in">Point In</option>
-          <option value="redeem">Redeem (Point Out)</option>
-        </select>
-      </div>
+       
       <div class="col-md-2">
         <label class="form-label small text-muted mb-1">Input Date From</label>
           <div class="input-group input-group-sm">
@@ -50,6 +54,7 @@
             </button>
           </div>
       </div>
+
       <div class="col-md-2">
         <label class="form-label small text-muted mb-1">Input Date To</label>
           <div class="input-group input-group-sm">
@@ -68,10 +73,18 @@
             </button>
           </div>
       </div>
-      <div class="col-md-1 text-end">
-        <button class="btn btn-sm btn-outline-secondary" (click)="onReset()">
-          <i class="bi bi-arrow-clockwise"></i>
-        </button>
+
+      <div class="col-md-2 text-end">
+        <label class="form-label small text-muted mb-1 d-block">&nbsp;</label>
+        <div class="d-flex justify-content-end gap-1">
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="loading" (click)="onFilterChange()">
+            <i class="bi bi-funnel me-1"></i> Filter
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="loading"
+                  (click)="onReset()" title="Reset filter &amp; muat data kemarin s/d hari ini">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -87,11 +100,9 @@
             <th class="px-3 text-muted fw-medium" style="font-size: 12px;">ID</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">TYPE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">BILL / TXN NO.</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">MEMBER ID</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">MERCHANT</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">MEMBER / PHONE</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">OUTLET CODE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">TXN AMOUNT</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">POINT IN</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">POINT OUT</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">DATE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;"></th>
           </tr>
@@ -100,36 +111,39 @@
           <tr *ngFor="let t of transactions">
             <td class="px-3 text-muted small">#{{ t.id }}</td>
             <td>
-              <span *ngIf="t.pointIn > 0" class="badge bg-success-subtle text-success border border-success-subtle small">
-                <i class="bi bi-arrow-up-circle-fill me-1"></i>Point In
-              </span>
-              <span *ngIf="t.pointOut > 0 || t.totalRedeem > 0" class="badge bg-danger-subtle text-danger border border-danger-subtle small">
-                <i class="bi bi-arrow-down-circle-fill me-1"></i>Redeem
-              </span>
+              <span class="badge bg-light text-dark small fw-medium">{{ t.syncType }}</span>
             </td>
             <td>
               <span class="font-monospace small fw-medium">{{ t.bill }}</span>
             </td>
-            <td class="small">{{ t.memberId }}</td>
-            <td class="small text-muted">{{ t.merchantName }}</td>
+            <td class="small">
+              <span class="fw-medium">{{ t.memberName }}</span>
+              <br>
+              <!-- <span class="text-muted small">{{ t.memberId }}</span> -->
+              <span *ngIf="t.memberPhone" class="text-muted   d-block">{{ t.memberPhone }}</span>
+            </td>
+            <td class="small text-muted">{{ t.outletCode }}</td>
             <td class="fw-medium  text-end">{{ t.totalAmount | number }}</td>
-            <td>
-              <span *ngIf="t.pointIn > 0" class="text-success fw-medium small  text-end">
-                +{{ t.pointIn | number }}
-              </span>
-              <span *ngIf="!(t.pointIn > 0)" class="text-muted small">-</span>
-            </td>
-            <td>
-              <span *ngIf="t.pointOut > 0" class="text-danger fw-medium small text-end">
-                -{{ t.pointOut | number }}
-              </span>
-              <span *ngIf="!(t.pointOut > 0)" class="text-muted small">-</span>
-            </td>
-            <td class="text-muted small">{{ t.transactionDate | date:'MMM d, y, h:mm a' }}</td>
+            <td class="text-muted small">{{ t.billDate | date:'MMM d, y, h:mm a' }}</td>
             <td>
               <a [routerLink]="['/transactions', t.id]" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-eye me-1"></i>Detail
               </a>
+            </td>
+          </tr>
+          <tr *ngIf="loading">
+            <td colspan="8" class="text-center text-muted py-4">
+              <span class="spinner-border spinner-border-sm text-primary me-2"></span>Loading transactions...
+            </td>
+          </tr>
+          <tr *ngIf="!loading && !transactions.length">
+            <td colspan="8" class="text-center text-muted py-4">
+              <span *ngIf="!hasFiltered">
+                Data belum dimuat. Atur tanggal lalu tekan <strong>Filter</strong> (default: kemarin s/d hari ini).
+              </span>
+              <span *ngIf="hasFiltered">
+                Tidak ada transaksi pada rentang tanggal / filter yang dipilih.
+              </span>
             </td>
           </tr>
         </tbody>

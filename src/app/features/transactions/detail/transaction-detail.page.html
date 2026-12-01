@@ -58,36 +58,41 @@
     </div>
   </div>
 
-  <!-- Point Entry -->
+  <!-- Redeem & status (data point tidak lagi dibaca endpoint transaksi) -->
   <div class="col-md-6">
     <div class="card border-0 shadow-sm mb-3">
       <div class="card-header bg-white fw-medium border-bottom">
-        <i class="bi bi-coin me-2 text-muted"></i>Point Entry
+        <i class="bi bi-coin me-2 text-muted"></i>Redeem &amp; Status
       </div>
       <div class="card-body">
-        <div class="row g-2 text-center mb-3">
-          <div class="col-6">
-            <div class="bg-success bg-opacity-10 rounded-3 py-3">
-              <div class="text-success fw-bold fs-4">+{{ transaction.pointIn | number }}</div>
-              <div class="text-muted small">Point In</div>
-            </div>
-          </div>
-          <div class="col-6">
-            <div class="bg-danger bg-opacity-10 rounded-3 py-3">
-              <div class="text-danger fw-bold fs-4">-{{ transaction.pointOut | number }}</div>
-              <div class="text-muted small">Point Out</div>
-            </div>
-          </div>
-        </div>
         <dl class="row mb-0 small">
-          <dt class="col-5 text-muted">Tier</dt>
-          <dd class="col-7"><span class="badge bg-primary">{{ transaction.tierName }}</span></dd>
-          <dt class="col-5 text-muted">Point Date</dt>
-          <dd class="col-7">{{ transaction.transactionDate }}</dd>
+          <dt class="col-5 text-muted">Total Redeem</dt>
+          <dd class="col-7 fw-medium">{{ transaction.totalRedeem | number }}</dd>
+
+          <dt class="col-5 text-muted">Redeem Code</dt>
+          <dd class="col-7"><span class="font-monospace">{{ transaction.redeemCode || '-' }}</span></dd>
+
+          <dt class="col-5 text-muted">Approval Code</dt>
+          <dd class="col-7"><span class="font-monospace">{{ transaction.approvalCode || '-' }}</span></dd>
+
+          <dt class="col-5 text-muted">Status</dt>
+          <dd class="col-7">
+            <span class="badge bg-light text-dark border">{{ transaction.status || '-' }}</span>
+          </dd>
+
+          <dt class="col-5 text-muted">Outlet Code</dt>
+          <dd class="col-7">{{ transaction.outletCode || '-' }}</dd>
+
           <dt class="col-5 text-muted">Archived</dt>
           <dd class="col-7">
-            <span *ngIf="transaction.archived === 0" class="badge bg-success-subtle text-success border border-success-subtle">Tidak</span>
+            <span *ngIf="transaction.transactionArchived === 0"
+                  class="badge bg-success-subtle text-success border border-success-subtle">Tidak</span>
+            <span *ngIf="transaction.transactionArchived !== 0"
+                  class="badge bg-secondary-subtle text-secondary border">Ya</span>
           </dd>
+
+          <dt class="col-5 text-muted">Update Date</dt>
+          <dd class="col-7">{{ transaction.updateDate || '-' }}</dd>
         </dl>
       </div>
     </div>

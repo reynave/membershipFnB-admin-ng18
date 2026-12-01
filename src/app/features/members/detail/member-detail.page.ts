@@ -1,13 +1,13 @@
 import { Component, OnInit, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { NgFor, NgClass, NgIf, DecimalPipe } from '@angular/common';
+import { NgFor, NgClass, NgIf, DecimalPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-member-detail',
   standalone: true,
-  imports: [RouterLink, NgFor, NgClass, NgIf, DecimalPipe],
+  imports: [RouterLink, NgFor, NgClass, NgIf, DecimalPipe, DatePipe],
   templateUrl: './member-detail.page.html'
 })
 export class MemberDetailPage implements OnInit {
@@ -18,6 +18,7 @@ export class MemberDetailPage implements OnInit {
   balance: any = { totalPointIn: 0, totalPointOut: 0, balance: 0 };
   pointHistory: any[] = [];
   voucherHistory: any[] = [];
+  transactionHistory: any[] = [];
   loading = false;
 
   constructor(private http: HttpClient) {}
@@ -30,6 +31,7 @@ export class MemberDetailPage implements OnInit {
         this.balance     = res.data.balance;
         this.pointHistory = res.data.history;
         this.voucherHistory = res.data.voucherHistory || [];
+        this.transactionHistory = res.data.transactionHistory || [];
         this.loading     = false;
       },
       error: () => { this.loading = false; }

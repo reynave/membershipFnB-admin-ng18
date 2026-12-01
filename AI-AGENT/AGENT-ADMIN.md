@@ -40,7 +40,7 @@ Komponen ng-bootstrap yang **benar-benar dipakai** di admin saat ini:
 
 | Komponen | Import | Dipakai di |
 |---|---|---|
-| Pagination | `NgbPaginationModule` | `members-list`, `redemptions-list`, `transactions-list`, `points-list`, `vouchers-list`, `promos-list`, `igourmete`, `igourmete-batch` |
+| Pagination | `NgbPaginationModule` | `members-list`, `redemptions-list`, `transactions-list`, `points-list`, `vouchers-list`, `promos-list`, `igourmete`, `igourmete-batch`, `epicpos`, `epicpos-batch` |
 | Datepicker | `NgbDatepickerModule` + `NgbDateStruct` | `transactions-list`, `points-list`, `redemptions-list`, `vouchers-list`, `voucher-detail`, `promos-list`, `promo-detail`, `reports` |
 
 > **Catatan:** Modal, alert, dropdown, dan badge **tidak** memakai ng-bootstrap — memakai CSS Bootstrap langsung (`badge bg-primary`, `alert alert-danger`, dsb.) dengan `*ngIf`/`*ngFor`. `bootstrap.bundle.min.js` **sudah** dimuat dari CDN di `src/index.html` (tersedia untuk komponen Bootstrap murni); interaksi yang punya padanan Angular tetap pakai ng-bootstrap. Jangan menambahkan salinan bootstrap ke `angular.json` scripts.
@@ -52,16 +52,17 @@ Fitur yang **sudah ada di kode** (urutan mengikuti menu `core/layout/admin-shell
 | Menu / Route | Folder halaman | Status | Tabel utama |
 |---|---|---|---|
 | `/login` | `features/auth/login` | Login admin (email + password), simpan token + user | `users`, `users_logs` |
-| `/members`, `/members/:id` | `features/members/list`, `detail` | List + search + filter tier + pagination; detail berisi profil, balance point, history point, voucher history | `members`, `tier`, `points`, `transaction`, `members_voucher` |
+| `/members`, `/members/:id` | `features/members/list`, `detail` | List + search + filter tier + pagination; detail berisi profil, balance point, history point, transaction history, voucher history | `members`, `tier`, `points`, `transaction`, `members_voucher` |
 | `/redemptions`, `/redemptions/:id` | `features/redemptions/*` | List + detail redeem point lintas merchant | `transaction`, `points`, `members` |
 | `/tiers` | `features/tiers/list` | **Read-only** daftar tier (belum ada CRUD) | `tier` |
-| `/transactions`, `/transactions/:id` | `features/transactions/*` | Ledger transaksi POS + filter tanggal/merchant + detail | `transaction`, `points` |
+| `/transactions`, `/transactions/:id` | `features/transactions/*` | Ledger transaksi POS + filter tanggal (default kemarin s/d hari ini, data baru dimuat setelah klik **Filter**), search, dan dropdown **Select Outlet** (dari `GET /api/admin/transactions/outlets`) / detail. API hanya mengembalikan transaksi yang punya member (`memberId` NULL/`''`/`'0'` disembunyikan) dan **tidak** lagi membaca tabel `points` (detail menampilkan Redeem & Status, bukan point entry) | `transaction`, `members`, `merchant` |
 | `/point`, `/point/:id` | `features/points/*` | Buku besar point, filter type/archived/tanggal, summary + detail baris | `points` |
 | `/vouchers`, `/vouchers/:id` | `features/vouchers/*` | CRUD voucher, atur scope merchant, upload gambar | `voucher`, `voucher_merchant` |
 | `/promos`, `/promos/:id` | `features/promos/*` | CRUD promo, atur scope merchant, upload gambar | `promo`, `promo_merchant` |
-| `/users`, `/users/:id` | `features/users/*` | CRUD admin user + generate/revoke token POS | `users`, `users_token`, `merchant` |
+| `/users`, `/users/:id` | `features/users/*` | CRUD admin user + generate/revoke token POS; detail menampilkan login history (30 log terbaru dari `users_logs`) | `users`, `users_token`, `merchant`, `users_logs` |
 | `/reports` | `features/reports` | 4 report EJS: `members`, `transactions-daily`, `members-logs`, `users-logs` (format HTML/JSON) | `members`, `transaction`, `members_logs`, `users_logs` |
 | `/igourmete`, `/igourmete/:batchId` | `features/igourmete/*` | Upload DBF, list batch, staging rows + severity, commit ke `transaction` + auto-create `members` | `dbf_import_batch`, `dbf_igourmete_daily`, `transaction`, `members` |
+| `/epicpos`, `/epicpos/:batchId` | `features/epicpos/*` | List batch push EpixPOS, staging rows + severity + raw payload, commit/delete batch (`STAGED`) ke `transaction` (`syncType = 'EpixPOS'`) | `epicpos_sync_batch`, `epicpos_check_daily`, `transaction` |
 
 Catatan scope:
 
@@ -92,6 +93,7 @@ Sumber kebenaran lengkap: `server/AI-agent/table.sql` (DDL + seed). Tabel yang d
 | `promo` | Master promo | id, name, img, description, birthdayMember, birthdayAfter, birthdayBefore, startDate, endDate, presence |
 | `promo_merchant` | Scope merchant per promo | promoId, marchantId |
 | `dbf_import_batch`, `dbf_igourmete_daily` | Staging import DBF POS | lihat `server/AI-agent/igourmate-dbf-staging.sql` |
+| `epicpos_sync_batch`, `epicpos_check_daily` | Staging push check EpixPOS (epicExport) | lihat `server/AI-agent/membership-master-table.sql` / `server/AI-agent/epicpos-sync.md` |
 
 Kolom `presence = 1` = data aktif/tidak dihapus (soft delete pattern).
 Kolom `status = 1` = aktif.
@@ -180,6 +182,7 @@ Semua endpoint butuh header `Authorization: Bearer <jwt admin>` (kecuali disebut
 | GET | `/api/admin/redemptions/:id` | `redemption-detail` |
 | GET | `/api/admin/tiers` | `tiers-list` |
 | GET | `/api/admin/transactions` | `transactions-list` |
+| GET | `/api/admin/transactions/outlets` | `transactions-list` (isi dropdown "Select Outlet") |
 | GET | `/api/admin/transactions/:id` | `transaction-detail` |
 | GET | `/api/admin/points` | `points-list` |
 | GET | `/api/admin/points/:id` | `point-detail` |
@@ -238,7 +241,20 @@ Semua endpoint butuh header `Authorization: Bearer <jwt admin>` (kecuali disebut
 | POST | `/api/admin/imports/igourmete/:batchId/commit` | `igourmete-batch.page` |
 | DELETE | `/api/admin/imports/igourmete/:batchId` | belum dipakai FE (hapus batch `STAGED`) |
 
-Total **42 endpoint** admin. Detail kontrak, contoh payload, dan catatan bisnis: `server/AI-agent/agent-server.md` bagian 6.3 dan `server/AI-agent/igourmate-dbf-import.md`.
+### 7.7 EpixPOS Check Sync
+
+Batch dibuat oleh push dari **epicExport** (bukan upload dari admin), lalu direview/commit di `/epicpos` + `/epicpos/:batchId`.
+
+| Method | Endpoint | Dipakai di |
+|---|---|---|
+| POST | `/api/v1/pos/checks` | epicExport (header `x-api-key`, bukan JWT admin) |
+| GET | `/api/admin/imports/epicpos` | `epicpos.page` (list batch, `status`, `outletCode`, `search`) |
+| GET | `/api/admin/imports/epicpos/:batchId` | `epicpos-batch.page` (detail + `canCommit`) |
+| GET | `/api/admin/imports/epicpos/:batchId/rows` | `epicpos-batch.page` (`page`, `pageSize`, `severity`, `search`) |
+| POST | `/api/admin/imports/epicpos/:batchId/commit` | `epicpos-batch.page` (upsert ke `transaction`) |
+| DELETE | `/api/admin/imports/epicpos/:batchId` | `epicpos-batch.page` (hapus batch `STAGED`) |
+
+Total **47 endpoint** admin + 1 endpoint push POS. Detail kontrak, contoh payload, dan catatan bisnis: `server/AI-agent/agent-server.md` bagian 6.3, `server/AI-agent/igourmate-dbf-import.md`, dan `server/AI-agent/epicpos-sync.md`.
 
 Catatan:
 
