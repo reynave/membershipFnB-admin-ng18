@@ -22,6 +22,9 @@ export class TransactionsListPage implements OnInit {
   transactions: any[] = [];
   loading = false;
   hasFiltered = false;
+  // Rentang tanggal filter = BILL DATE (`transaction.billDate`, tanggal nota dari
+  // POS). Nama properti & query param tetap `inputDateFrom`/`inputDateTo` supaya
+  // kontrak API tidak berubah, tetapi backend memfilternya ke kolom `billDate`.
   inputDateFrom: NgbDateStruct | null = null;
   inputDateTo: NgbDateStruct | null = null;
   private readonly minDateFloor: NgbDateStruct = { year: 1900, month: 1, day: 1 };
@@ -29,8 +32,8 @@ export class TransactionsListPage implements OnInit {
   constructor(private http: HttpClient) {}
 
   ngOnInit(): void {
-    // Default rentang = kemarin s/d hari ini, tapi tabel sengaja dibiarkan kosong
-    // sampai user menekan tombol Filter.
+    // Default rentang BILL DATE = kemarin s/d hari ini, tapi tabel sengaja
+    // dibiarkan kosong sampai user menekan tombol Filter.
     this.applyDefaultDates();
     this.loadOutlets();
   }

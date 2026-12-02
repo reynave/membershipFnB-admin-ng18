@@ -38,7 +38,7 @@
       </div>
        
       <div class="col-md-2">
-        <label class="form-label small text-muted mb-1">Input Date From</label>
+        <label class="form-label small text-muted mb-1">Bill Date From</label>
           <div class="input-group input-group-sm">
             <input
               class="form-control"
@@ -56,7 +56,7 @@
       </div>
 
       <div class="col-md-2">
-        <label class="form-label small text-muted mb-1">Input Date To</label>
+        <label class="form-label small text-muted mb-1">Bill Date To</label>
           <div class="input-group input-group-sm">
             <input
               class="form-control"
@@ -103,7 +103,7 @@
             <th class="text-muted fw-medium" style="font-size: 12px;">MEMBER / PHONE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">OUTLET CODE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">TXN AMOUNT</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">DATE</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">BILL DATE</th>
             <th class="text-muted fw-medium" style="font-size: 12px;"></th>
           </tr>
         </thead>
@@ -139,10 +139,10 @@
           <tr *ngIf="!loading && !transactions.length">
             <td colspan="8" class="text-center text-muted py-4">
               <span *ngIf="!hasFiltered">
-                Data belum dimuat. Atur tanggal lalu tekan <strong>Filter</strong> (default: kemarin s/d hari ini).
+                Data belum dimuat. Atur <strong>Bill Date</strong> lalu tekan <strong>Filter</strong> (default: kemarin s/d hari ini).
               </span>
               <span *ngIf="hasFiltered">
-                Tidak ada transaksi pada rentang tanggal / filter yang dipilih.
+                Tidak ada transaksi pada rentang <strong>Bill Date</strong> / filter yang dipilih.
               </span>
             </td>
           </tr>

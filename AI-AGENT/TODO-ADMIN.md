@@ -96,4 +96,5 @@ Task backend REST API Admin dipisahkan ke `server/AI-agent/todo-admin-server.md`
 | 2026-12-01 | T-043 | Halaman `/members/:id`: kartu **Transaction History** (ID, Bill + `syncType`, Merchant, Outlet, Amount, Redeem + `redeemCode`, Status, Date, tombol ke `/transactions/:id`) diisi dari field baru `transactionHistory` pada `GET /api/admin/members/:id`; ada empty state dan badge jumlah baris. `DatePipe` ditambahkan ke `imports`. `ng build` sukses. | AI |
 
 | 2026-12-01 | T-044 | Halaman `/users/:id`: kartu **Login History** (ID, Status Success/Failed, Note, Date) diisi dari field baru `loginHistory` pada `GET /api/admin/users/:id` (maks 30 log terbaru, `users_logs`), lengkap dengan empty state dan badge jumlah baris. `ng build` sukses. | AI |
+| 2026-12-02 | T-045 | Halaman `/transactions`: filter rentang tanggal kini memakai **billDate** (`transaction.billDate`) — label datepicker jadi `Bill Date From` / `Bill Date To`, header kolom `DATE` → `BILL DATE`, teks empty state menyebut Bill Date. Query param tetap `inputDateFrom`/`inputDateTo` (kontrak API tidak berubah); backend yang memfilter `DATE(t.billDate)`. `ng build` sukses. | AI |
 
