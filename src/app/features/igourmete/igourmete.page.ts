@@ -151,7 +151,12 @@ export class IgourmetePage implements OnInit {
     }
 
     const form = new FormData();
-    form.append('file', this.file, this.file.name);
+    // Force a DBF-specific part type. Browsers otherwise copy the multipart
+    // Content-Type from the OS file association (registry `Content Type` for
+    // `.dbf`), which falls back to `text/plain` on machines without a dBASE /
+    // FoxPro association. Keeping it explicit makes every client behave alike.
+    const payload = new Blob([this.file], { type: 'application/x-dbf' });
+    form.append('file', payload, this.file.name);
     if (this.encoding !== 'auto') {
       form.append('encoding', this.encoding);
     }

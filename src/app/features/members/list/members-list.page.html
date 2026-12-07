@@ -11,7 +11,197 @@
       </ol>
     </nav>
   </div>
-  <span class="badge bg-light text-dark border fs-6">Total: {{ total }}</span>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge bg-light text-dark border fs-6">Total: {{ total }}</span>
+    <button type="button" class="btn btn-sm"
+            [ngClass]="showImport ? 'btn-outline-secondary' : 'btn-primary'"
+            (click)="toggleImport()">
+      <i class="bi me-1" [ngClass]="showImport ? 'bi-x-lg' : 'bi-file-earmark-arrow-up'"></i>
+      {{ showImport ? 'Close' : 'Upload DBF' }}
+    </button>
+  </div>
+</div>
+
+<!-- Member.dbf import (langsung ke tabel members, tanpa staging) -->
+<div class="card border-0 shadow-sm mb-3" *ngIf="showImport">
+  <div class="card-header bg-white fw-semibold d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span><i class="bi bi-file-earmark-binary text-primary me-1"></i>Import Member.dbf</span>
+    <span class="badge bg-light text-dark border fw-normal">Direct import &middot; tanpa staging</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="border border-2 rounded p-4 text-center"
+             [class.border-primary]="importDragOver"
+             [class.bg-primary-subtle]="importDragOver"
+             style="border-style: dashed !important;"
+             (dragover)="onImportDragOver($event)"
+             (dragleave)="onImportDragLeave($event)"
+             (drop)="onImportDrop($event)">
+          <i class="bi bi-file-earmark-binary fs-1 text-primary"></i>
+          <div class="fw-semibold mt-2">Tarik &amp; lepas file .dbf di sini</div>
+          <div class="text-muted small mb-3">atau pilih file (maks {{ importMaxMb }} MB, hanya .dbf)</div>
+          <input #importInput type="file" accept=".dbf,application/x-dbf,application/octet-stream"
+                 class="form-control form-control-sm w-auto d-inline-block"
+                 [disabled]="importing"
+                 (change)="onImportFileChange($event)">
+        </div>
+
+        <div *ngIf="importFile" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+          <div class="small text-muted text-truncate" style="max-width: 420px;">
+            <i class="bi bi-file-earmark-text me-1"></i>{{ importFile.name }}
+            ({{ (importFile.size / 1024) | number: '1.0-1' }} KB)
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="clearImportFile()" [disabled]="importing">
+            <i class="bi bi-x-circle me-1"></i>Remove
+          </button>
+        </div>
+
+        <div class="row g-2 align-items-end mt-3">
+          <div class="col-md-6">
+            <label class="form-label small text-muted mb-1" for="memberDbfEncoding">File encoding</label>
+            <select id="memberDbfEncoding" class="form-select form-select-sm"
+                    [(ngModel)]="importEncoding" [disabled]="importing">
+              <option *ngFor="let option of encodingOptions" [value]="option.value">{{ option.label }}</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="memberDbfPreview"
+                     [(ngModel)]="previewOnly" [disabled]="importing">
+              <label class="form-check-label small" for="memberDbfPreview">
+                Preview only (dry run &mdash; tidak menyimpan)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+          <div class="small text-muted" style="max-width: 320px;">
+            <i class="bi bi-shield-check me-1"></i>
+            Kunci baris adalah <code>id</code>; member lama hanya ditambal field kosongnya.
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary"
+                    *ngIf="importResult && importResult.dryRun"
+                    (click)="applyPreview()" [disabled]="importing">
+              <i class="bi bi-cloud-arrow-up me-1"></i>Import sekarang
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="uploadImport()" [disabled]="!canImport">
+              <span *ngIf="importing" class="spinner-border spinner-border-sm me-1"></span>
+              <i *ngIf="!importing" class="bi bi-upload me-1"></i>
+              {{ previewOnly ? 'Preview' : 'Import' }}
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="importError" class="alert alert-danger d-flex align-items-start gap-2 mt-3 mb-0">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          <div>{{ importError }}</div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card bg-light border-0 h-100">
+          <div class="card-body small text-muted">
+            <div class="fw-semibold text-dark mb-2"><i class="bi bi-info-circle me-1"></i>Kenapa tanpa staging?</div>
+            <ul class="ps-3 mb-2">
+              <li class="mb-1">Data member idempotent per kode member (<code>id</code>), jadi aman diulang.</li>
+              <li class="mb-1">Hanya profil (nama, DOB, alamat, gender, join date, tier) yang di-update. Poin &amp; transaksi tidak disentuh.</li>
+              <li class="mb-1">Member yang sudah ada tidak di-insert ulang; field kosong ditambal dari DBF.</li>
+              <li>Baris deleted / duplikat / bentrok phone-email dilaporkan, bukan menggagalkan import.</li>
+            </ul>
+            <div class="fw-semibold text-dark mb-1"><i class="bi bi-lightbulb me-1"></i>Tips</div>
+            <div>Centang <em>Preview only</em> untuk melihat rencana insert/update sebelum menyimpan.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hasil import / preview -->
+    <div *ngIf="importResult" class="mt-4">
+      <div class="alert mb-2" [ngClass]="importResult.dryRun ? 'alert-info' : 'alert-success'">
+        <div class="fw-semibold">
+          <i class="bi me-1" [ngClass]="importResult.dryRun ? 'bi-clipboard-check' : 'bi-check-circle-fill'"></i>
+          {{ importResult.message }}
+        </div>
+        <div class="small text-muted mt-1">
+          {{ importResult.fileName }} &middot; encoding {{ importResult.encoding }} &middot;
+          {{ importResult.rowCount }} baris &middot; {{ importResult.candidates }} kandidat
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+          Insert: {{ importResult.dryRun ? importResult.planned.insert : importResult.inserted }}
+        </span>
+        <span class="badge bg-success-subtle text-success border border-success-subtle">
+          Update: {{ importResult.dryRun ? importResult.planned.update : importResult.updated }}
+        </span>
+        <span class="badge bg-light text-dark border">Unchanged: {{ importResult.unchanged }}</span>
+        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Conflict: {{ importResult.conflicted }}</span>
+        <span *ngIf="importResult.phoneFallback"
+              class="badge bg-info-subtle text-info border border-info-subtle">
+          Phone bersama: {{ importResult.phoneFallback }} &rarr; kode member
+        </span>
+        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+          Skipped: {{ importResult.skipped }} (deleted {{ importResult.deleted }}, invalid {{ importResult.invalid }})
+        </span>
+      </div>
+
+      <div *ngIf="mappingRows.length" class="mb-2">
+        <span class="small text-muted me-1"><i class="bi bi-diagram-3 me-1"></i>Mapping:</span>
+        <span class="badge bg-light text-dark border fw-normal me-1 mb-1" *ngFor="let row of mappingRows">
+          {{ row.logical }}: <code class="ms-1">{{ row.field }}</code>
+        </span>
+      </div>
+
+      <div *ngIf="importResult.issues?.length" class="mb-2">
+        <div class="small fw-semibold text-danger mb-1">
+          Baris dilewati / bentrok ({{ importResult.issues.length }})
+        </div>
+        <ul class="small text-muted mb-0 ps-3" style="max-height: 140px; overflow: auto;">
+          <li *ngFor="let issue of importResult.issues">
+            Baris {{ issue.rowNo }}<span *ngIf="issue.id"> ({{ issue.id }})</span>: {{ issue.message }}
+          </li>
+        </ul>
+      </div>
+
+      <div *ngIf="importResult.preview?.length"
+           class="table-responsive border rounded"
+           style="max-height: 280px; overflow: auto;">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="font-size: 12px;">ROW</th>
+              <th style="font-size: 12px;">ID</th>
+              <th style="font-size: 12px;">NAME</th>
+              <th style="font-size: 12px;">PHONE</th>
+              <th style="font-size: 12px;">BIRTHDATE</th>
+              <th style="font-size: 12px;">JOINED</th>
+              <th style="font-size: 12px;">TIER</th>
+              <th style="font-size: 12px;">ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of importResult.preview">
+              <td class="text-muted small">{{ row.rowNo }}</td>
+              <td class="small"><code>{{ row.id }}</code></td>
+              <td class="small">{{ row.name || '-' }}</td>
+              <td class="small">{{ row.phone || '-' }}</td>
+              <td class="small">{{ row.birthdate || '-' }}</td>
+              <td class="small">{{ row.jointDate || '-' }}</td>
+              <td class="small">{{ row.tierId }}</td>
+              <td><span [ngClass]="actionBadge(row.action)">{{ row.action }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="small text-muted mt-1" *ngIf="importResult.preview?.length">
+        Menampilkan {{ importResult.preview.length }} baris pertama.
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Filter Bar -->
@@ -54,10 +244,10 @@
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light">
           <tr>
-            <th class="px-3 text-muted fw-medium" style="font-size: 12px;">ID</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">TIER</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">NAME</th> 
             <th class="text-muted fw-medium" style="font-size: 12px;">PHONE</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">TIER</th>
+   
             <th class="text-muted fw-medium" style="font-size: 12px;">ACTIVATION</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">JOINED</th>
             <th class="text-muted fw-medium text-end" style="font-size: 12px;">TOTAL TRANSACTIONS</th>
@@ -66,15 +256,15 @@
         </thead>
         <tbody>
           <tr *ngFor="let m of members">
-            <td class="px-3 text-muted small">#{{ m.id }}</td>
+            <td>
+              <span [class]="tierBadge(m.tierName)">{{ m.tierName || '-' }}</span>
+            </td>
             <td>
               <span class="fw-medium">{{ m.name }}</span>
             </td>
           
             <td class="small">{{ m.phone }}</td>
-            <td>
-              <span [class]="tierBadge(m.tierName)">{{ m.tierName || '-' }}</span>
-            </td>
+           
             <td>
               <span *ngIf="m.activated === 1" class="badge bg-success-subtle text-success border border-success-subtle">
                 <i class="bi bi-check-circle-fill me-1"></i>Active
