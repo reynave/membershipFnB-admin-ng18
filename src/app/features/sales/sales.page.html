@@ -1,0 +1,194 @@
+<!-- Header -->
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h5 class="fw-bold mb-0">
+      <i class="bi bi-cash-coin text-primary me-2"></i>Sales
+      <span class="text-muted fw-normal fs-6 ms-1">&mdash; akumulasi per member</span>
+    </h5>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item text-muted">Admin</li>
+        <li class="breadcrumb-item active">Sales</li>
+      </ol>
+    </nav>
+  </div>
+  <span class="badge bg-light text-dark border fs-6">
+    <i class="bi bi-calendar-range me-1"></i>{{ dateRangeLabel }}
+  </span>
+</div>
+
+<!-- Summary -->
+<div class="row g-3 mb-3">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase">Total Member</div>
+        <div class="fw-bold fs-4">{{ total | number }}</div>
+        <div class="text-muted small">member yang bertransaksi</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase">Total Transaksi</div>
+        <div class="fw-bold fs-4">{{ totalTransactions | number }}</div>
+        <div class="text-muted small">baris transaksi</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase">Total Omzet</div>
+        <div class="fw-bold fs-4 text-success">Rp {{ totalAmount | number }}</div>
+        <div class="text-muted small">akumulasi TXN AMOUNT</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase">Rata-rata / Member</div>
+        <div class="fw-bold fs-4">Rp {{ averagePerMember | number: '1.0-0' }}</div>
+        <div class="text-muted small">omzet per member</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body py-2">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-1">Tier</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-award text-muted"></i></span>
+          <select class="form-select border-start-0" title="Filter transaksi per tier member"
+                  [(ngModel)]="tierId" (ngModelChange)="onFilterChange()">
+            <option value="">All Tiers</option>
+            <option *ngFor="let t of tiers" [value]="t.id">{{ t.name }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-1">Start Date</label>
+        <div class="input-group input-group-sm">
+          <input class="form-control" placeholder="yyyy-mm-dd"
+                 name="salesStartDate"
+                 ngbDatepicker
+                 #salesStartDp="ngbDatepicker"
+                 [(ngModel)]="startDate"
+                 (ngModelChange)="onStartDateChange()"
+                 (dateSelect)="onStartDateChange()">
+          <button class="btn btn-outline-secondary" type="button" (click)="salesStartDp.toggle()">
+            <i class="bi bi-calendar3"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-1">End Date</label>
+        <div class="input-group input-group-sm">
+          <input class="form-control" placeholder="yyyy-mm-dd"
+                 name="salesEndDate"
+                 ngbDatepicker
+                 #salesEndDp="ngbDatepicker"
+                 [minDate]="endDateMinDate"
+                 [(ngModel)]="endDate"
+                 (ngModelChange)="onEndDateChange()"
+                 (dateSelect)="onEndDateChange()">
+          <button class="btn btn-outline-secondary" type="button" (click)="salesEndDp.toggle()">
+            <i class="bi bi-calendar3"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="col-md-3 text-end">
+        <div class="d-flex justify-content-end gap-1">
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="loading" (click)="onFilterChange()">
+            <i class="bi bi-funnel me-1"></i>Filter
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="loading"
+                  (click)="resetFilters()" title="Reset filter (awal bulan s/d hari ini)">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div *ngIf="errorMsg" class="alert alert-danger d-flex align-items-center gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div>{{ errorMsg }}</div>
+</div>
+
+<!-- Table -->
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="px-3 text-muted fw-medium" style="font-size: 12px;">MEMBER ID</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">MEMBER / PHONE</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">TIER</th>
+            <th class="text-muted fw-medium text-end" style="font-size: 12px;">TOTAL TXN</th>
+            <th class="text-muted fw-medium text-end" style="font-size: 12px;">TOTAL TXN AMOUNT</th>
+            <th class="text-muted fw-medium text-end" style="font-size: 12px;">TOTAL REDEEM</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of rows">
+            <td class="px-3 small font-monospace text-muted">{{ r.memberCode || r.memberId }}</td>
+            <td class="small">
+              <span class="fw-medium">{{ r.memberName }}</span>
+              <span *ngIf="r.memberPhone && r.memberPhone !== '-'" class="text-muted d-block">{{ r.memberPhone }}</span>
+            </td>
+            <td>
+              <span [class]="tierBadge(r.tierName)">{{ r.tierName || '-' }}</span>
+            </td>
+            <td class="text-end small">{{ r.totalTransactions | number }}</td>
+            <td class="fw-semibold text-end">Rp {{ r.totalAmount | number }}</td>
+            <td class="text-end small">
+              <span *ngIf="r.totalRedeem > 0" class="fw-medium text-danger">-{{ r.totalRedeem | number }}</span>
+              <span *ngIf="!(r.totalRedeem > 0)" class="text-muted">-</span>
+            </td>
+            <td>
+              <a *ngIf="r.memberCode" [routerLink]="['/members', r.memberCode]"
+                 [queryParams]="memberQueryParams"
+                 class="btn btn-sm btn-outline-primary"
+                 title="Buka detail member (Transaction History mengikuti periode terpilih)">
+                <i class="bi bi-person-lines-fill me-1"></i>Member
+              </a>
+              <span *ngIf="!r.memberCode" class="badge bg-light text-dark border">Tanpa member</span>
+            </td>
+          </tr>
+          <tr *ngIf="loading">
+            <td colspan="7" class="text-center text-muted py-4">
+              <span class="spinner-border spinner-border-sm text-primary me-2"></span>Loading sales...
+            </td>
+          </tr>
+          <tr *ngIf="!loading && !rows.length">
+            <td colspan="7" class="text-center text-muted py-4">
+              Tidak ada transaksi member pada filter tier / rentang tanggal yang dipilih.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card-footer bg-white border-top d-flex align-items-center justify-content-between py-2 px-3">
+    <small class="text-muted">
+      Showing {{ rows.length }} of {{ total }} member &middot; urut omzet tertinggi
+    </small>
+    <ngb-pagination [collectionSize]="total" [(page)]="page" [pageSize]="pageSize"
+                    [maxSize]="5" [rotate]="true" [boundaryLinks]="true" size="sm"
+                    (pageChange)="onPageChange()">
+    </ngb-pagination>
+  </div>
+</div>

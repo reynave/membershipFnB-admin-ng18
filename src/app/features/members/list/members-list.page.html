@@ -208,28 +208,39 @@
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body py-2">
     <div class="row g-2 align-items-center">
-      <div class="col-md-10">
+      <div class="col-md-5">
         <div class="input-group input-group-sm">
           <span class="input-group-text bg-white">
             <i class="bi bi-search text-muted"></i>
           </span>
           <input type="text" class="form-control border-start-0"
-                 placeholder="Search name, email, phone..."
+                 placeholder="Search name, email, ID, phone..."
                  [(ngModel)]="search" (keyup.enter)="onSearch()">
         </div>
       </div>
-      <!-- <div class="col-md-3">
-        <select class="form-select form-select-sm" [(ngModel)]="filterTier" (change)="onSearch()">
-          <option value="">All Tiers</option>
-          <option value="1">Blue</option>
-          <option value="2">Silver</option>
-          <option value="3">Gold</option>
-          <option value="4">Platinum</option>
-        </select>
-      </div> -->
-     
+
+      <!-- FILTER member tier pakai select -->
+      <div class="col-md-3">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white">
+            <i class="bi bi-award text-muted"></i>
+          </span>
+          <select class="form-select border-start-0"
+                  [(ngModel)]="filterTier" (ngModelChange)="onFilterChange()">
+            <option value="">All Tiers</option>
+            <option *ngFor="let t of tiers" [value]="t.id">{{ t.name }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="col-md-2 d-grid">
+        <button class="btn btn-sm btn-primary" (click)="onSearch()">
+          <i class="bi bi-search me-1"></i>Search
+        </button>
+      </div>
+
       <div class="col-md-2 text-end d-grid">
-        <button class="btn btn-sm btn-outline-secondary  " (click)="search='';filterTier='';onSearch()">
+        <button class="btn btn-sm btn-outline-secondary  " (click)="resetFilters()">
           <i class="bi bi-arrow-clockwise"></i> Reset
         </button>
       </div>
@@ -255,6 +266,23 @@
           </tr>
         </thead>
         <tbody>
+          <tr *ngIf="loading">
+            <td colspan="7" class="text-center py-4">
+              <span class="spinner-border spinner-border-sm text-primary me-2"></span>
+              <span class="text-muted small">Memuat member...</span>
+            </td>
+          </tr>
+          <tr *ngIf="!loading && !members.length">
+            <td colspan="7" class="text-center py-5 text-muted small">
+              <i class="bi bi-search fs-3 d-block mb-2"></i>
+              <span *ngIf="!search.trim() && !filterTier">
+                Masukkan nama / email / ID / phone, atau pilih tier untuk menampilkan member.
+              </span>
+              <span *ngIf="search.trim() || filterTier">
+                Tidak ada member yang cocok dengan filter ini.
+              </span>
+            </td>
+          </tr>
           <tr *ngFor="let m of members">
             <td>
               <span [class]="tierBadge(m.tierName)">{{ m.tierName || '-' }}</span>

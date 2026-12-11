@@ -70,27 +70,7 @@
   <!-- Point Balance + History -->
   <div class="col-md-9">
 
-    <!-- Point Summary -->
-    <div class="row g-3 mb-3">
-      <div class="col-4">
-        <div class="card border-0 shadow-sm text-center py-3">
-          <div class="text-success fw-bold fs-5">{{ balance.totalPointIn | number }}</div>
-          <div class="text-muted small">Points In</div>
-        </div>
-      </div>
-      <div class="col-4">
-        <div class="card border-0 shadow-sm text-center py-3">
-          <div class="text-danger fw-bold fs-5">{{ balance.totalPointOut | number }}</div>
-          <div class="text-muted small">Points Out</div>
-        </div>
-      </div>
-      <div class="col-4">
-        <div class="card border-0 shadow-sm text-center py-3">
-          <div class="text-primary fw-bold fs-5">{{ balance.balance | number }}</div>
-          <div class="text-muted small">Balance</div>
-        </div>
-      </div>
-    </div>
+  
 
     <!-- History Table -->
     <div class="card border-0 shadow-sm">
@@ -139,24 +119,93 @@
     <div class="card border-0 shadow-sm mt-3">
       <div class="card-header bg-white border-bottom d-flex align-items-center justify-content-between">
         <span class="fw-medium"><i class="bi bi-receipt me-2 text-muted"></i>Transaction History</span>
-        <span class="badge bg-light text-dark border">{{ transactionHistory.length }} latest</span>
+        <div class=" bg-light text-success border p-2 ">
+          <strong>{{ transactionSummary.totalTransactions | number }} TRANSAKSI &middot;
+          Rp {{ transactionSummary.totalAmount | number }} </strong>
+        </div>
       </div>
+
+      <!-- Filter periode (query params: startDate & endDate) -->
+      <div class="card-body border-bottom py-2">
+        <div class="row g-2 align-items-end">
+          <div class="col-auto">
+            <label class="form-label small text-muted mb-1">Start Date</label>
+            <div class="input-group input-group-sm">
+              <input class="form-control" placeholder="yyyy-mm-dd"
+                     name="trxStartDate"
+                     ngbDatepicker
+                     #trxStartDp="ngbDatepicker"
+                     [minDate]="minDate"
+                     [(ngModel)]="startDate"
+                     (ngModelChange)="onStartDateChange()"
+                     (dateSelect)="onStartDateChange()">
+              <button class="btn btn-outline-secondary" type="button" (click)="trxStartDp.toggle()">
+                <i class="bi bi-calendar3"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-auto">
+            <label class="form-label small text-muted mb-1">End Date</label>
+            <div class="input-group input-group-sm">
+              <input class="form-control" placeholder="yyyy-mm-dd"
+                     name="trxEndDate"
+                     ngbDatepicker
+                     #trxEndDp="ngbDatepicker"
+                     [minDate]="endDateMinDate"
+                     [(ngModel)]="endDate"
+                     (ngModelChange)="onEndDateChange()"
+                     (dateSelect)="onEndDateChange()">
+              <button class="btn btn-outline-secondary" type="button" (click)="trxEndDp.toggle()">
+                <i class="bi bi-calendar3"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-auto">
+            <button type="button" class="btn btn-sm btn-primary" [disabled]="historyLoading" (click)="applyFilter()">
+              <i class="bi bi-funnel me-1"></i>Filter
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-1" [disabled]="historyLoading"
+                    (click)="resetFilter()" title="Hapus filter periode">
+              <i class="bi bi-arrow-clockwise me-1"></i>Reset
+            </button>
+          </div>
+
+          <div class="col-auto ms-auto">
+            <span class="badge bg-secondary-subtle text-secondary border">
+              <i class="bi bi-calendar-range me-1"></i>{{ transactionRangeLabel }}
+            </span>
+          </div>
+        </div>
+
+        <div *ngIf="trxErrorMsg" class="alert alert-danger py-1 px-2 small mt-2 mb-0">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ trxErrorMsg }}
+        </div>
+      </div>
+
       <div class="card-body p-0">
+        <div *ngIf="historyLoading" class="text-center text-muted small py-3">
+          <span class="spinner-border spinner-border-sm text-primary me-2"></span>Loading transaction history...
+        </div>
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0 small">
             <thead class="table-light">
               <tr>
                 <th class="px-3 text-muted fw-medium">ID</th>
-                <th class="text-muted fw-medium">BILL</th> 
+                <th class="text-muted fw-medium">BILL</th>
                 <th class="text-muted fw-medium">OUTLET</th>
-                <th class="text-muted fw-medium text-end">AMOUNT</th> 
+                <th class="text-muted fw-medium text-end">AMOUNT</th>
+                <th class="text-muted fw-medium text-end">REDEEM</th>
                 <th class="text-muted fw-medium">DATE</th>
                 <th class="text-muted fw-medium"></th>
               </tr>
             </thead>
             <tbody>
               <tr *ngIf="transactionHistory.length === 0">
-                <td colspan="9" class="text-center text-muted py-4">No transaction history.</td>
+                <td colspan="7" class="text-center text-muted py-4">
+                  No transaction history{{ (transactionSummary.startDate || transactionSummary.endDate) ? ' for the selected period' : '' }}.
+                </td>
               </tr>
               <tr *ngFor="let t of transactionHistory">
                 <td class="px-3 text-muted">#{{ t.id }}</td>
@@ -165,11 +214,14 @@
                   <div class="text-muted" style="font-size: 11px;">
                     {{ t.syncType || '-' }}<span *ngIf="t.note"> &middot; {{ t.note }}</span>
                   </div>
-                </td> 
+                </td>
                 <td class="text-muted">{{ t.outletCode || '-' }}</td>
                 <td class="text-end fw-medium">{{ t.totalAmount | number }}</td>
-                
-              
+                <td class="text-end">
+                  <span *ngIf="t.totalRedeem > 0" class="fw-medium text-danger">-{{ t.totalRedeem | number }}</span>
+                  <span *ngIf="!(t.totalRedeem > 0)" class="text-muted">-</span>
+                  <div *ngIf="t.redeemCode" class="text-muted font-monospace" style="font-size: 11px;">{{ t.redeemCode }}</div>
+                </td>
                 <td class="text-muted">{{ t.billDate ? (t.billDate | date:'MMM d, y, h:mm a') : '-' }}</td>
                 <td class="text-end">
                   <a [routerLink]="['/transactions', t.id]" class="btn btn-sm btn-outline-primary"

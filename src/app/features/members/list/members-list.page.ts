@@ -22,6 +22,7 @@ export class MembersListPage implements OnInit {
   search   = '';
   filterTier = '';
   loading  = false;
+  tiers: any[] = [];
 
   // ---- upload Member.dbf -> langsung ke tabel members (tanpa staging) --------
   // REST API: POST {apiBaseUrl}/admin/members/import-dbf  (multipart: file, encoding, dryRun)
@@ -47,22 +48,59 @@ export class MembersListPage implements OnInit {
 
   constructor(private http: HttpClient) {}
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    // Daftar tier hanya untuk opsi filter.
+    this.loadTiers();
+
+    // Sengaja tidak memuat member di awal: tabel dibiarkan kosong sampai admin
+    // mengisi keyword (nama / email / ID / phone) atau memilih tier.
+  }
+
+  loadTiers(): void {
+    this.http.get<any>(`${environment.apiBaseUrl}/admin/tiers`).subscribe({
+      next: (res) => { this.tiers = res.data || []; },
+      error: ()    => { this.tiers = []; }
+    });
+  }
 
   load(): void {
+    const keyword = (this.search || '').trim();
+
+    // Tanpa keyword dan tanpa filter tier -> jangan query, tabel kosong.
+    if (!keyword && !this.filterTier) {
+      this.members = [];
+      this.total   = 0;
+      this.loading = false;
+      return;
+    }
+
     this.loading = true;
     const params: any = { page: this.page, pageSize: this.pageSize };
-    if (this.search)     params['search'] = this.search;
+    if (keyword)         params['search'] = keyword;
     if (this.filterTier) params['tierId'] = this.filterTier;
 
     this.http.get<any>(`${environment.apiBaseUrl}/admin/members`, { params }).subscribe({
-      next: (res) => { this.members = res.data.rows; this.total = res.data.total; this.loading = false; },
-      error: ()    => { this.loading = false; }
+      next: (res) => {
+        this.members = res.data.rows;
+        this.total   = res.data.total;
+        this.loading = false;
+      },
+      error: () => { this.members = []; this.total = 0; this.loading = false; }
     });
   }
 
   onSearch(): void  { this.page = 1; this.load(); }
   onPageChange(): void { this.load(); }
+  onFilterChange(): void { this.page = 1; this.load(); }
+
+  resetFilters(): void {
+    this.search     = '';
+    this.filterTier = '';
+    this.page       = 1;
+    this.members    = [];
+    this.total      = 0;
+    this.loading    = false;
+  }
 
   tierBadge(tier: string): string {
     const map: any = {

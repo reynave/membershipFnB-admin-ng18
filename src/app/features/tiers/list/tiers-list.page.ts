@@ -23,6 +23,11 @@ export class TiersListPage implements OnInit {
     });
   }
 
+  // Total member dari seluruh tier (dihitung di server dari tabel members via members.tierId).
+  get totalMembers(): number {
+    return this.tiers.reduce((sum, t) => sum + (Number(t.totalMembers) || 0), 0);
+  }
+
   tierBadgeClass(name: string): string {
     const map: any = {
       blue: 'bg-primary', silver: 'bg-secondary',

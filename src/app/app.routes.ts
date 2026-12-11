@@ -15,6 +15,7 @@ import { VoucherDetailPage } from './features/vouchers/detail/voucher-detail.pag
 import { PromosListPage } from './features/promos/list/promos-list.page';
 import { PromoDetailPage } from './features/promos/detail/promo-detail.page';
 import { ReportsPage } from './features/reports/reports.page';
+import { SalesPage } from './features/sales/sales.page';
 import { PointsListPage } from './features/points/list/points-list.page';
 import { PointDetailPage } from './features/points/detail/point-detail.page';
 import { IgourmetePage } from './features/igourmete/igourmete.page';
@@ -38,6 +39,7 @@ export const routes: Routes = [
 			{ path: 'tiers', component: TiersListPage },
 			{ path: 'transactions', component: TransactionsListPage },
 			{ path: 'transactions/:id', component: TransactionDetailPage },
+			{ path: 'sales', component: SalesPage },
 			{ path: 'vouchers', component: VouchersListPage },
 			{ path: 'vouchers/:id', component: VoucherDetailPage },
 			{ path: 'promos', component: PromosListPage },

@@ -12,12 +12,17 @@
         <li class="breadcrumb-item active">Tiers</li>
       </ol>
     </nav>
+    <div class="mt-2">
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-medium">
+        <i class="bi bi-people-fill me-1"></i>{{ totalMembers | number }} member di semua tier
+      </span>
+    </div>
   </div>
 </div>
 
 <!-- Tier Cards -->
 <div class="row g-3 mb-4">
-  <div class="col-md-3" *ngFor="let t of tiers">
+  <div class="col-md-4" *ngFor="let t of tiers">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body text-center p-4">
         <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
@@ -31,13 +36,39 @@
         </h6>
         <p class="text-muted small mb-3">ID: #{{ t.id }}</p>
         <div class="d-flex justify-content-between text-start mb-1">
+          <small class="text-muted">Total Member</small>
+          <small class="fw-bold text-primary">
+            <i class="bi bi-people-fill me-1"></i>{{ (t.totalMembers || 0) | number }}
+          </small>
+        </div>
+        <div class="d-flex justify-content-between text-start mb-1">
+          <small class="text-muted">Cashback</small>
+          <small class="fw-medium text-success">{{ t.percentOfCashBack | number: '1.0-2' }}%</small>
+        </div>
+        <div class="d-flex justify-content-between text-start mb-1">
+          <small class="text-muted">Akumulasi</small>
+          <small class="fw-medium">Rp {{ (t.accumulationAmount || 0) | number }}</small>
+        </div>
+        <div class="d-flex justify-content-between text-start mb-1">
+          <small class="text-muted">Min. Transaksi</small>
+          <small class="fw-medium">Rp {{ (t.minAmount || 0) | number }}</small>
+        </div>
+        <div class="d-flex justify-content-between text-start mb-1">
+          <small class="text-muted">Max. % Bill</small>
+          <small class="fw-medium">{{ t.maxPercentOfBill }}%</small>
+        </div>
+        <div class="d-flex justify-content-between text-start mb-1">
+          <small class="text-muted">Req. Transaksi</small>
+          <small class="fw-medium">Rp {{ (t.requirementTransactionOfTier || 0) | number }}</small>
+        </div>
+        <div class="d-flex justify-content-between text-start mb-1">
           <small class="text-muted">Status</small>
           <span class="badge bg-success">Active</span>
         </div>
-        <div class="d-flex justify-content-between text-start mb-1">
+        <!-- <div class="d-flex justify-content-between text-start mb-1">
           <small class="text-muted">Valid Until</small>
           <small class="fw-medium">{{ t.expDate }}</small>
-        </div>
+        </div> -->
       </div>
     </div>
   </div>
@@ -55,9 +86,12 @@
           <tr>
             <th class="px-3 text-muted fw-medium" style="font-size: 12px;">TIER</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">CASHBACK %</th>
+            <!-- <th class="text-muted fw-medium" style="font-size: 12px;">ACCUMULATION AMOUNT</th> -->
             <th class="text-muted fw-medium" style="font-size: 12px;">MIN. TRANSACTION</th>
             <th class="text-muted fw-medium" style="font-size: 12px;">MAX. % BILL</th>
-            <th class="text-muted fw-medium" style="font-size: 12px;">VALID UNTIL</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">REQ. TRANSACTION</th>
+            <th class="text-muted fw-medium" style="font-size: 12px;">TOTAL MEMBER</th>
+            <!-- <th class="text-muted fw-medium" style="font-size: 12px;">VALID UNTIL</th> -->
             <th class="text-muted fw-medium" style="font-size: 12px;">STATUS</th>
           </tr>
         </thead>
@@ -67,12 +101,26 @@
               <span class="badge" [ngClass]="tierBadgeClass(t.name)">{{ t.name }}</span>
             </td>
             <td>
-              <span class="fw-bold text-success">{{ t.percentOfCashBack }}%</span>
+              <span class="fw-bold text-success">{{ t.percentOfCashBack | number: '1.0-2' }}%</span>
               <small class="text-muted ms-1">cashback</small>
             </td>
+            <!-- <td class="fw-medium">
+              Rp {{ (t.accumulationAmount || 0) | number }}
+              <small class="text-muted d-block" style="font-size: 11px;">akumulasi</small>
+            </td> -->
             <td class="fw-medium">Rp {{ t.minAmount | number }}</td>
             <td class="fw-medium">{{ t.maxPercentOfBill }}%</td>
-            <td class="text-muted small">{{ t.expDate }}</td>
+            <td class="fw-medium">
+              Rp {{ (t.requirementTransactionOfTier || 0) | number }}
+              <small class="text-muted d-block" style="font-size: 11px;">syarat naik tier</small>
+            </td>
+            <td>
+              <span class="fw-bold text-primary">
+                <i class="bi bi-people-fill me-1"></i>{{ (t.totalMembers || 0) | number }}
+              </span>
+              <small class="text-muted ms-1">member</small>
+            </td>
+            <!-- <td class="text-muted small">{{ t.expDate }}</td> -->
             <td>
               <span *ngIf="t.status === 1" class="badge bg-success-subtle text-success border border-success-subtle">
                 <i class="bi bi-check-circle-fill me-1"></i>Active
